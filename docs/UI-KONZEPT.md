@@ -132,6 +132,11 @@ bleibt in beiden Modi weiß.
   bleibt blass stehen, statt zu verschwinden.
 - **Suchfeld** – Pille mit Lupe auf `subtle`, ohne Rahmen.
 - **Symbole** – Leuchte für Alarm, Dreieck für Warnung, Kreis mit i für Info.
+- **Bewegung** – sparsam und kurz, 150 ms. Seiten- und Filterwechsel blenden
+  den neuen Inhalt ein (nur die Deckkraft, damit nichts verrutscht);
+  Aktualisierungen aus Home Assistant blenden nicht, sonst flackerte die Liste
+  bei jedem Ereignis. Farben gleiten nie. Verlangt das System reduzierte
+  Bewegung, entfällt alles davon.
 
 ## 5 Ansichten
 
@@ -144,7 +149,9 @@ gewählte Reiter ist gefüllt. Dashboard und Regeln tragen ihre Zahl.
 
 Vier Kacheln: Alarme, Warnungen, Infos, Ereignisse heute. Die ersten drei sind
 zugleich Filter – ein Klick zeigt nur diese Dringlichkeit, ein zweiter hebt
-ihn auf. Die vierte führt in die Historie von heute. Darunter je
+ihn auf. Damit man ihnen das ansieht, heben sie sich beim Überfahren leicht an;
+die gewählte trägt Rahmen und Ring in ihrer Farbe, die übrigen treten blass
+zurück. Die vierte führt in die Historie von heute. Darunter je
 Dringlichkeit eine Karte mit den laufenden Meldungen: Symbol, Text, Ort und
 Beginn, Dauer, »Deaktivieren«.
 
@@ -158,7 +165,9 @@ Auswahlfelder. Die Einträge sind nach Tagen gegliedert. Was noch läuft, ist
 getönt und trägt »aktiv«; was von Hand deaktiviert wurde, hat einen
 gestrichelten Rahmen, das Kennzeichen »deaktiviert« und den Knopf »Wieder
 aktivieren«. Laufende Einträge lassen sich nicht löschen; ein abgeschlossener
-fragt vor dem Löschen nach, wie »Alle löschen« auch.
+fragt vor dem Löschen nach, wie »Alle löschen« auch. Das Löschkreuz steht
+abgesetzt von »Wieder aktivieren« und erscheint mit Maus erst an der Zeile, auf
+die sie zeigt (oder die den Fokus hat); auf dem Handy bleibt es sichtbar.
 
 ### 5.4 Regeln
 

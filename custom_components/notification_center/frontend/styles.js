@@ -80,6 +80,7 @@ sheet.replaceSync(`
 
     --nc-radius: 20px;
     --nc-radius-row: 14px;
+    --nc-motion: 150ms;
 
     display: block;
     /* Die ganze Hoehe des Fensters, nicht nur die des Inhalts: sonst endet
@@ -296,7 +297,13 @@ sheet.replaceSync(`
     cursor: pointer;
     font: inherit;
     text-align: left;
+    transition: transform var(--nc-motion), box-shadow var(--nc-motion), opacity var(--nc-motion);
   }
+
+  /* Kacheln sind Filter: beim Ueberfahren heben sie sich an. */
+  .tile:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08); }
+  :host([dark]) .tile:hover { box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35); }
+  .tile.dimmed:hover { opacity: 0.85; }
 
   .tile-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .tile-label { font-size: 14px; font-weight: 500; }
@@ -306,10 +313,14 @@ sheet.replaceSync(`
   .tile.warning { background: var(--nc-warning-tile); color: var(--nc-warning-ink); }
   .tile.info { background: var(--nc-info-tile); color: var(--nc-info-ink); }
   .tile.neutral { border: 1px solid var(--nc-border); padding: 21px; }
+  .tile.neutral[aria-pressed="true"] { border-width: 2px; padding: 20px; }
   .tile.neutral .tile-label { color: var(--nc-mid); }
 
   /* Die gewaehlte Kachel ist der Filter: deutlich, aber ohne zu schreien. */
-  .tile[aria-pressed="true"] { border-color: currentColor; }
+  .tile[aria-pressed="true"] {
+    border-color: currentColor;
+    box-shadow: 0 0 0 3px var(--nc-ground), 0 0 0 4px currentColor;
+  }
   .tile.dimmed { opacity: 0.55; }
 
   .icon-chip {
@@ -492,6 +503,22 @@ sheet.replaceSync(`
     background: none;
     color: var(--nc-muted);
     cursor: pointer;
+    /* Nur die Deckkraft: Farben gleiten nicht, sonst misst und zeigt ein
+       Wechsel zwischen hell und dunkel fuer einen Augenblick Mischtoene. */
+    transition: opacity var(--nc-motion);
+  }
+
+  /*
+   * Loeschen steht abgesetzt von "Wieder aktivieren": eine aufbauende und
+   * eine zerstoerende Aktion gehoeren nicht Schulter an Schulter. Wo es eine
+   * Maus gibt, erscheint das Kreuz erst an der Zeile, auf die sie zeigt --
+   * oder die den Tastaturfokus hat. Auf dem Handy bleibt es sichtbar.
+   */
+  .row > .icon-btn.delete { margin-left: 10px; }
+  .row > .icon-btn.delete:hover { background: var(--nc-alarm-soft); color: var(--nc-alarm-ink); }
+  @media (hover: hover) {
+    .row > .icon-btn.delete { opacity: 0; }
+    .row:hover > .icon-btn.delete, .row:focus-within > .icon-btn.delete { opacity: 1; }
   }
 
   .icon-btn:hover, .btn:not(.primary):not(.soft):not(.special):not(.filter):not(.choice):hover,
@@ -757,7 +784,7 @@ sheet.replaceSync(`
   .toggle.closed { min-height: 52px; padding: 0 16px; border: 1px solid var(--nc-border); border-radius: 16px; background: var(--nc-surface); }
   .toggle .summary { flex: 1; }
   .toggle .pill, .toggle .status { letter-spacing: 0; text-transform: none; }
-  .toggle .chevron { transition: transform 0.15s; }
+  .toggle .chevron { transition: transform var(--nc-motion); }
   .toggle[aria-expanded="false"] .chevron { transform: rotate(-90deg); }
   .toggle .summary { font-weight: 500; letter-spacing: 0; text-transform: none; }
 
@@ -940,8 +967,19 @@ sheet.replaceSync(`
 
   .loading { color: var(--nc-muted); padding: 8px 6px; }
 
+  /*
+   * Seiten- und Filterwechsel blenden ein, statt hart umzuspringen. Nur die
+   * Deckkraft: eine Bewegung verschoebe fuer einen Augenblick das Layout,
+   * und genau das soll beim Wechsel ruhig stehen bleiben.
+   */
+  @keyframes nc-ein { from { opacity: 0; } }
+  main.enter-page > :not(.error) { animation: nc-ein var(--nc-motion) ease-out; }
+  main.enter-list .rows, main.enter-list .empty { animation: nc-ein var(--nc-motion) ease-out; }
+
   @media (prefers-reduced-motion: reduce) {
-    .toggle .chevron { transition: none; }
+    :host { --nc-motion: 0s; }
+    .tile:hover { transform: none; }
+    main.enter-page > *, main.enter-list .rows, main.enter-list .empty { animation: none; }
   }
 
   @media (max-width: 760px) {
