@@ -21,7 +21,7 @@ export const EXPECTED_API_VERSION = 1;
  * hinterlegte Version deckt diesen Fall auf. Die CI prueft, dass sie zum
  * Manifest passt.
  */
-export const MODULE_VERSION = "1.5.1";
+export const MODULE_VERSION = "1.6.0";
 
 /**
  * Die Version dieses Frontends, abgelesen am eigenen Pfad.
@@ -93,6 +93,9 @@ export const api = {
   replaceEntity: (hass, oldId, newId) =>
     call(hass, "replace_entity", { old_entity_id: oldId, new_entity_id: newId }),
   saveRule: (hass, rule) => call(hass, "save_rule", { rule }),
+  // Ohne ``dryRun = false`` geschieht nichts: die Antwort ist nur der Plan.
+  importRules: (hass, document, dryRun = true) =>
+    call(hass, "import_rules", { document, dry_run: dryRun }),
   deleteRule: (hass, ruleId) => call(hass, "delete_rule", { rule_id: ruleId }),
   saveGroup: (hass, group) => call(hass, "save_group", { group }),
   setSettings: (hass, settings) => call(hass, "set_settings", settings),

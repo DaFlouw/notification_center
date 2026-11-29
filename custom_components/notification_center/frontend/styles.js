@@ -401,6 +401,8 @@ sheet.replaceSync(`
 
   /* In Listen gleich breit, damit die Texte dahinter buendig beginnen. */
   .row > .pill.alarm, .row > .pill.warning, .row > .pill.info { justify-content: center; min-width: 76px; }
+  /* Ebenso der Ausgang in der Vorschau eines Imports. */
+  .row[data-status] > :first-child { justify-content: center; min-width: 108px; }
 
   .condition input[data-cond-field="entity"] { flex: 1 1 260px; }
 
@@ -915,6 +917,16 @@ sheet.replaceSync(`
   }
 
   .footer-link.center { justify-content: center; }
+  .footer-link.end { justify-content: flex-end; }
+
+  /* Eine Rueckmeldung, die bleibt, bis man weitergeht -- kein Fehler. */
+  .notice {
+    padding: 10px 14px;
+    border-radius: var(--nc-radius-row);
+    background: var(--nc-accent-chip);
+    color: var(--nc-accent-ink);
+    font-size: 14px;
+  }
 
   /* Bewusst unauffaellig, und nur auf dem Dashboard. */
   .version { align-self: flex-end; padding: 0 6px; color: var(--nc-faint); font-size: 12px; }

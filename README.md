@@ -124,6 +124,13 @@ At the very bottom, if there are any, sits **Adopted, but without a rule**: enti
 > [!TIP]
 > The entity ID sits under the heading and in the *Replace entity* dialog. That is the case for swapping a device: the rules move along and keep their identifiers.
 
+#### Exporting and importing rules
+
+- **Moving one rule:** in the editor, *Export* downloads the rule as a file, even unsaved. *Load from file* in the editor of another entity fills the editor with it — for that entity. Nothing is stored until you press *Save*. That is how the bathroom window gets the same rule as the kitchen window.
+- **Moving to another installation:** below the rule overview, *Export all rules* downloads the whole set, escalation groups included. *Import rules* on the new installation first shows what would happen and only creates anything on click.
+
+On import, every rule is created anew. Anything that already exists in exactly the same form is skipped — reading the same file twice does not produce duplicate notifications. Rules whose entity does not exist on the new installation are skipped as well; the preview names them. A rule's entity is taken into monitoring when needed.
+
 ### Discovery
 
 Finds entities by type, name or entity ID and takes them into monitoring. The toggles narrow the list to monitored entities, to monitored ones without a rule, or to entities with a suggestion; the types present in your installation sit below as pills with their counts. Where there is a rule suggestion — and only there — you find *View suggestions*: the condition in building blocks, with the reason underneath.

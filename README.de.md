@@ -124,6 +124,13 @@ Von hier fuehrt **Bearbeiten** in den Editor, eine eigene Seite. Oben zeigt er d
 > [!TIP]
 > Die Entity-ID steht unter der Ueberschrift und im Dialog von *Entity ersetzen*. Das ist der Fall fuer einen Geraetetausch: die Regeln wandern mit und behalten ihre Kennungen.
 
+#### Regeln exportieren und importieren
+
+- **Eine Regel uebertragen:** Im Editor laedt *Exportieren* die Regel als Datei herunter, auch ungespeichert. *Aus Datei laden* im Editor einer anderen Entity fuellt den Editor mit ihr — fuer diese Entity. Gespeichert wird erst mit *Speichern*. So bekommt das Badfenster dieselbe Regel wie das Kuechenfenster.
+- **Umzug auf eine andere Anlage:** Unter der Regeluebersicht laedt *Alle Regeln exportieren* den ganzen Bestand herunter, Eskalationsgruppen eingeschlossen. *Regeln importieren* auf der neuen Anlage zeigt zuerst, was geschehen wuerde, und legt erst auf Klick an.
+
+Beim Import wird jede Regel neu angelegt. Was es schon genau so gibt, wird uebersprungen — dieselbe Datei zweimal einzulesen ergibt keine doppelten Meldungen. Ebenso uebersprungen werden Regeln, deren Entity es auf der neuen Anlage nicht gibt; die Vorschau nennt sie. Die Entity einer Regel wird bei Bedarf mit uebernommen.
+
 ### Discovery
 
 Findet Entities nach Typ, Name oder Entity-ID und uebernimmt sie in die Ueberwachung. Die Umschalter grenzen auf Ueberwachte, auf Ueberwachte ohne Regel oder auf Entities mit Vorschlag ein; die Typen der eigenen Anlage stehen als Pillen mit ihrer Anzahl darunter. Wo es einen Regelvorschlag gibt — und nur dort —, steht *Vorschlaege ansehen*: die Bedingung in Bausteinen, darunter die Begruendung.
