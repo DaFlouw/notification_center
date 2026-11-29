@@ -5,7 +5,7 @@ Es ist verbindlich: weicht die Umsetzung ab, ist die Umsetzung falsch oder
 dieses Dokument wird geändert – nicht stillschweigend eines von beiden.
 
 Dafür sorgen zwei Tests. `tests/frontend/konzept.test.js` vergleicht die
-Palette hier mit `styles.js` und läuft bei jedem Push. Die Fälle H1 bis H77 des
+Palette hier mit `styles.js` und läuft bei jedem Push. Die Fälle H1 bis H79 des
 Prüfstands (`tests/panel/index.html`) messen im Browser an den gezeichneten
 Elementen nach, hell und dunkel. Beide lesen dieselbe Quelle,
 `tests/panel/konzept.js`; die beiden Tabellen unten werden daraus erzeugt
@@ -44,7 +44,8 @@ Jede Farbe heißt im Stylesheet `--nc-<Name>`.
 | `muted` | `#5a6778` | `#9aa4b2` | Nebentext, Kennungen, Platzhalter |
 | `faint` | `#647080` | `#9aa4b2` | Versionszeile |
 | `border` | `#e1e7ef` | `#2c333d` | Rahmen der Karten |
-| `control` | `#d5dce6` | `#3a424e` | Rahmen der Knöpfe und Felder |
+| `control` | `#d5dce6` | `#3a424e` | Rahmen der Knöpfe |
+| `field` | `#848f9e` | `#636d7b` | Rahmen der Eingabe- und Auswahlfelder (3:1) |
 | `divider` | `#e9eef4` | `#2c333d` | Trennlinie zwischen Entities |
 | `dashed` | `#c9d1dc` | `#3a424e` | gestrichelter Rahmen, unerfüllter Punkt |
 | `nav` | `#e4eaf2` | `#232a33` | Grund der Navigation, neutrale Pille |
@@ -132,6 +133,9 @@ bleibt in beiden Modi weiß.
   Breite, auch wenn die Zahl sich beim Suchen ändert; ein Typ ohne Treffer
   bleibt blass stehen, statt zu verschwinden.
 - **Suchfeld** – Pille mit Lupe auf `subtle`, ohne Rahmen.
+- **Feld** – Eingabe- und Auswahlfelder tragen `field`, kräftiger als die
+  Knöpfe (`control`): bei einem leeren Feld ist der Rahmen das Einzige, was es
+  als Feld zeigt, und braucht 3:1.
 - **Symbole** – Leuchte für Alarm, Dreieck für Warnung, Kreis mit i für Info.
 - **Fehler** – erscheinen oben über dem Inhalt, werden einmal angesagt
   (`role="alert"`) und ins Bild geholt, wenn die Aktion weiter unten lag.
@@ -171,6 +175,9 @@ aktivieren«. Laufende Einträge lassen sich nicht löschen; ein abgeschlossener
 fragt vor dem Löschen nach, wie »Alle löschen« auch. Das Löschkreuz steht
 abgesetzt von »Wieder aktivieren« und erscheint mit Maus erst an der Zeile, auf
 die sie zeigt (oder die den Fokus hat); auf dem Handy bleibt es sichtbar.
+Dauer und »aktiv« stehen in einer festen Spalte, bei jeder Zeile an derselben
+Stelle; »Wieder aktivieren« steht davor. Eine laufende Zeile hält den Platz
+des Löschkreuzes frei.
 
 ### 5.4 Regeln
 
@@ -282,7 +289,8 @@ Die Filterkarte:
   Rest dazu.
 
 Die Treffer sind nach Raum gegliedert. Je Zeile Name, Kennung und Gerät, der
-aktuelle Wert, dann:
+aktuelle Wert, dann die Aktionen in einer Spalte fester Breite – so steht der
+Wert in jeder Zeile an derselben Stelle:
 
 - **überwacht** – das Kennzeichen »überwacht · n Regeln« (oder, in Gelb,
   »überwacht · keine Regel«) und der Verweis »Regeln«. Entfernt wird eine
@@ -385,16 +393,18 @@ mit ihrem Namen aus der Palette da und wird hell und dunkel geprüft.
 | H65 | Regel-Editor | Knopf Weitere Bedingung | border-top-style: `dashed` · border-top-color: `special-dash` · color: `special-ink` |
 | H66 | Regel-Editor | gewählter Typ | background-color: `warning-tile` · color: `warning-ink` · border-top-color: `warning-ink` · border-top-width: `2px` |
 | H67 | Regel-Editor | nicht gewählter Typ | background-color: `alarm-tile` · color: `alarm-ink` |
-| H68 | Regel-Editor | Meldungstext | min-height: `48px` · border-top-left-radius: `14px` · border-top-color: `control` |
+| H68 | Regel-Editor | Meldungstext | min-height: `48px` · border-top-left-radius: `14px` · border-top-color: `field` |
 | H69 | Regel-Editor | Platzhalter-Knopf | background-color: `subtle` · min-height: `32px` · font-size: `13px` |
 | H70 | Regel-Editor | Knopf Regel löschen | color: `alarm-ink` · background-color: `rgba(0, 0, 0, 0)` |
 | H71 | Dashboard | Kennzeichen Systemnachricht | background-color: `special-pill` · color: `special-ink` · font-size: `11px` |
-| H72 | Historie | Auswahlfeld der Leiste | min-height: `36px` · border-top-color: `control` |
+| H72 | Historie | Auswahlfeld der Leiste | min-height: `36px` · border-top-color: `field` |
 | H73 | Historie | Nebenaktion Alle löschen | min-height: `36px` · background-color: `rgba(0, 0, 0, 0)` · color: `alarm-ink` |
 | H74 | Regeln | Nebenaktion Alle einklappen | min-height: `36px` · background-color: `rgba(0, 0, 0, 0)` · color: `link` |
 | H75 | Discovery | Anzahl in der Leiste | color: `muted` · font-size: `13px` · min-height: `36px` |
 | H76 | Regeln | Verweis Löschen | color: `alarm-ink` · font-size: `14px` |
 | H77 | Regeln | Verweis in Meldet gerade | color: `link` · min-height: `24px` |
+| H78 | Historie | Spalte für Dauer und »aktiv« | min-width: `64px` |
+| H79 | Discovery | Spalte der Aktionen | min-width: `300px` |
 <!-- MASSE:ENDE -->
 
 ## 8 Änderungen gegenüber dem ersten Entwurf
