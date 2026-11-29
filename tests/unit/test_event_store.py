@@ -417,3 +417,63 @@ def test_count_since_zaehlt_ab_zeitpunkt(store: EventStore) -> None:
 
     assert store.count_since(T0) == 5
     assert store.count_since(T0 + timedelta(minutes=25)) == 2
+
+
+# -- Frist einer Notification (Schema 2) -------------------------------------
+
+
+def test_eine_datenbank_von_schema_1_bekommt_die_frist(tmp_path: Path) -> None:
+    """Bestehende Anlagen haben Schema 1; ihre Eintraege muessen bleiben."""
+    from custom_components.notification_center.storage.event_store import _SCHEMA_V1
+
+    path = tmp_path / "events.db"
+    conn = sqlite3.connect(path)
+    conn.executescript(_SCHEMA_V1)
+    conn.execute(
+        "INSERT INTO events (event_id, schema_version, source, type, active, start_time, "
+        "message, search_text) VALUES ('alt', 1, 'automation', 'info', 1, 1.0, 'alt', 'alt')"
+    )
+    conn.execute("PRAGMA user_version=1")
+    conn.commit()
+    conn.close()
+
+    store = EventStore(path)
+    store.open()
+    try:
+        (ereignis,) = store.active_events()
+        assert ereignis.event_id == "alt"
+        assert ereignis.expires_at is None
+        version = store._db.execute("PRAGMA user_version").fetchone()[0]
+        assert version == 2
+    finally:
+        store.close()
+
+
+def test_die_frist_wird_gespeichert(tmp_path: Path) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from custom_components.notification_center.notifications.models import (
+        NotificationEvent,
+        NotificationSource,
+        NotificationType,
+    )
+
+    beginn = datetime(2026, 11, 29, 10, 0, tzinfo=UTC)
+    store = EventStore(tmp_path / "events.db")
+    store.open()
+    try:
+        store.add(
+            NotificationEvent(
+                message="Leck",
+                type=NotificationType.ALARM,
+                source=NotificationSource.AUTOMATION,
+                start_time=beginn,
+                owner="automation.keller",
+                notification_id="leck",
+                expires_at=beginn + timedelta(minutes=15),
+            )
+        )
+        (ereignis,) = store.active_events()
+        assert ereignis.expires_at == beginn + timedelta(minutes=15)
+    finally:
+        store.close()

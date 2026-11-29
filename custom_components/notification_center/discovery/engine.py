@@ -16,6 +16,7 @@ gelesen.
 from __future__ import annotations
 
 import logging
+from collections import Counter
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -134,6 +135,8 @@ class DiscoveryEngine:
     def __init__(self, hass: HomeAssistant, config_store: ConfigStore) -> None:
         self._hass = hass
         self._config_store = config_store
+        # Entity -> (Schluessel, gibt es Vorschlaege). Siehe _hat_vorschlaege.
+        self._vorschlag_cache: dict[str, tuple[tuple[Any, ...], bool]] = {}
 
     @property
     def _config(self) -> ConfigDocument:
@@ -141,6 +144,78 @@ class DiscoveryEngine:
         return self._config_store.document
 
     # -- Entities finden -------------------------------------------------
+
+    def discover(
+        self,
+        *,
+        domain: str | None = None,
+        search: str | None = None,
+        limit: int = 100,
+        status: str | None = None,
+    ) -> tuple[list[dict[str, Any]], dict[str, int], dict[str, int]]:
+        """Treffer, Typzaehler und Statuszaehler in einem Durchlauf (Spezifikation 7).
+
+        Frueher waren das drei Durchlaeufe ueber alle Entities, und zwei davon
+        bauten fuer fast jede Entity Vorschlaege -- bei jedem Tastendruck in
+        der Suche, auf dem Event-Loop. Jetzt ist es einer, und ob es fuer eine
+        Entity Vorschlaege gibt, steht im Zwischenspeicher.
+
+        Sortiert wird **vor** dem Kuerzen: ueberwachte Entities zuerst, dann
+        nach Namen. Wer kuerzt und dann sortiert, zeigt die ersten ``limit``
+        in der zufaelligen Reihenfolge von Home Assistant -- und "Weitere
+        laden" mischt neue Treffer zwischen schon gesehene.
+
+        ``status`` grenzt auf ueberwachte Entities (``monitored``), auf
+        ueberwachte ohne eine einzige Regel (``without_rule``) oder auf
+        solche mit einem Vorschlag (``suggested``) ein. Die Typzaehler gelten
+        ueber alle Typen, die Statuszaehler fuer den gewaehlten; beide folgen
+        der Suche. Die Historie wird nicht angefasst.
+        """
+        begriff = (search or "").strip().lower()
+        ueberwacht = self._config.entities
+        regeln = Counter(regel.entity_id for regel in self._config.rules.values())
+
+        typen: dict[str, int] = {}
+        zaehler = {"all": 0, "monitored": 0, "without_rule": 0, "suggested": 0}
+        kandidaten: list[State] = []
+
+        for state in self._hass.states.async_all():
+            if state.domain not in SUPPORTED_DOMAINS:
+                continue
+            if begriff and begriff not in f"{state.entity_id} {state.name}".lower():
+                continue
+            typen[state.domain] = typen.get(state.domain, 0) + 1
+            if domain and state.domain != domain:
+                continue
+
+            zaehler["all"] += 1
+            ist_ueberwacht = state.entity_id in ueberwacht
+            mit_vorschlag = False
+            if ist_ueberwacht:
+                zaehler["monitored"] += 1
+                # Uebernommen, aber ohne Regel: beobachtet, ohne je etwas zu
+                # melden. Eigens gezaehlt, weil genau diese Differenz zur
+                # Zahl der Regeln sonst niemand erklaeren kann.
+                if not regeln[state.entity_id]:
+                    zaehler["without_rule"] += 1
+            else:
+                mit_vorschlag = self._hat_vorschlaege(state)
+                if mit_vorschlag:
+                    zaehler["suggested"] += 1
+
+            if status in ("monitored", "without_rule") and not ist_ueberwacht:
+                continue
+            if status == "without_rule" and regeln[state.entity_id]:
+                continue
+            if status == "suggested" and not mit_vorschlag:
+                continue
+            kandidaten.append(state)
+
+        kandidaten.sort(key=lambda state: (state.entity_id not in ueberwacht, state.name.lower()))
+        treffer = [
+            self._describe(state, regeln=regeln[state.entity_id]) for state in kandidaten[:limit]
+        ]
+        return treffer, typen, zaehler
 
     def discover_entities(
         self,
@@ -150,113 +225,56 @@ class DiscoveryEngine:
         limit: int = 100,
         status: str | None = None,
     ) -> list[dict[str, Any]]:
-        """Sucht Entities nach Typ, Name oder Entity-ID (Spezifikation 7).
-
-        Die Vorschlagszahl beruht hier ausschliesslich auf Metadaten. Die
-        Historie wird bewusst nicht angefasst: eine Suche darf nicht Dutzende
-        Datenbankabfragen ausloesen.
-
-        ``status`` grenzt auf ueberwachte Entities (``monitored``), auf
-        ueberwachte ohne eine einzige Regel (``without_rule``) oder auf
-        solche mit einem Vorschlag (``suggested``) ein. Gefiltert wird hier
-        und nicht in der Oberflaeche: die Trefferzahl ist begrenzt, und ein
-        Filter ueber einer abgeschnittenen Liste wuerde Treffer verschweigen.
-        """
-        begriff = (search or "").strip().lower()
-        treffer: list[dict[str, Any]] = []
-
-        for state in (
-            self._hass.states.async_all(domain) if domain else self._hass.states.async_all()
-        ):
-            if state.domain not in SUPPORTED_DOMAINS:
-                continue
-            if begriff and begriff not in f"{state.entity_id} {state.name}".lower():
-                continue
-            if status in ("monitored", "without_rule") and (
-                state.entity_id not in self._config.entities
-            ):
-                continue
-            if status == "without_rule" and self._config.rules_for(state.entity_id):
-                continue
-
-            eintrag = self._describe(state)
-            if status == "suggested" and not eintrag["has_suggestions"]:
-                continue
-
-            treffer.append(eintrag)
-            if len(treffer) >= limit:
-                break
-
-        treffer.sort(key=lambda eintrag: (not eintrag["monitored"], eintrag["name"].lower()))
-        return treffer
+        """Nur die Treffer von :meth:`discover`."""
+        return self.discover(domain=domain, search=search, limit=limit, status=status)[0]
 
     def domain_counts(self, search: str | None = None) -> dict[str, int]:
-        """Wie viele ueberwachbare Entities es je Typ gibt.
-
-        Fuer die Schnellwahl der Discovery: sie zeigt die Typen, die in
-        dieser Anlage tatsaechlich vorkommen. Gezaehlt wird ueber den ganzen
-        Bestand und nicht ueber die begrenzte Trefferliste; betrachtet wird
-        dabei nur die Domaene, kein Registry-Eintrag und keine Historie.
-        """
-        begriff = (search or "").strip().lower()
-        zaehler: dict[str, int] = {}
-
-        for state in self._hass.states.async_all():
-            if state.domain not in SUPPORTED_DOMAINS:
-                continue
-            if begriff and begriff not in f"{state.entity_id} {state.name}".lower():
-                continue
-            zaehler[state.domain] = zaehler.get(state.domain, 0) + 1
-
-        return zaehler
+        """Nur die Typzaehler von :meth:`discover`, ueber alle Typen."""
+        return self.discover(search=search, limit=0)[1]
 
     def status_counts(
         self, *, domain: str | None = None, search: str | None = None
     ) -> dict[str, int]:
-        """Wie viele Entities es insgesamt, ueberwacht und mit Vorschlag gibt.
+        """Nur die Statuszaehler von :meth:`discover`."""
+        return self.discover(domain=domain, search=search, limit=0)[2]
 
-        Fuer die Umschalter der Discovery, und wie die Typzaehler ueber den
-        ganzen Bestand statt ueber die begrenzte Trefferliste. Typ und Suche
-        gelten mit: die Zahl sagt, was ein Klick auf den Umschalter zeigt.
+    def _hat_vorschlaege(self, state: State) -> bool:
+        """Ob es fuer eine Entity sichere Vorschlaege gibt, zwischengespeichert.
 
-        Ob es einen Vorschlag gibt, entscheidet dieselbe Pruefung wie in der
-        Trefferliste -- allein aus Metadaten, ohne Historie.
+        Vorschlaege haengen nur an Domaene, Geraeteklasse, Einheit,
+        ``state_class``, Name und Sprache -- nicht am Messwert. Der Schluessel
+        bleibt deshalb stehen, waehrend ein Sensor alle paar Sekunden einen
+        neuen Wert meldet, und aendert sich, sobald jemand die Entity
+        umbenennt oder umkonfiguriert.
         """
-        begriff = (search or "").strip().lower()
-        zaehler = {"all": 0, "monitored": 0, "without_rule": 0, "suggested": 0}
+        attribute = state.attributes
+        schluessel = (
+            state.domain,
+            attribute.get("device_class"),
+            attribute.get("unit_of_measurement"),
+            attribute.get("state_class"),
+            state.name,
+            self._sprache,
+        )
+        gemerkt = self._vorschlag_cache.get(state.entity_id)
+        if gemerkt is not None and gemerkt[0] == schluessel:
+            return gemerkt[1]
 
-        for state in (
-            self._hass.states.async_all(domain) if domain else self._hass.states.async_all()
-        ):
-            if state.domain not in SUPPORTED_DOMAINS:
-                continue
-            if begriff and begriff not in f"{state.entity_id} {state.name}".lower():
-                continue
+        metadata = self.metadata_for(state.entity_id)
+        ergebnis = bool(
+            metadata is not None
+            and _ohne_unsichere(build_suggestions(metadata, sprache=self._sprache), False)
+        )
+        self._vorschlag_cache[state.entity_id] = (schluessel, ergebnis)
+        return ergebnis
 
-            zaehler["all"] += 1
-            if state.entity_id in self._config.entities:
-                zaehler["monitored"] += 1
-                # Uebernommen, aber ohne Regel: beobachtet, ohne je etwas zu
-                # melden. Eigens gezaehlt, weil genau diese Differenz zur
-                # Zahl der Regeln sonst niemand erklaeren kann.
-                if not self._config.rules_for(state.entity_id):
-                    zaehler["without_rule"] += 1
-                continue
-
-            metadata = self.metadata_for(state.entity_id)
-            if metadata is not None and _ohne_unsichere(
-                build_suggestions(metadata, sprache=self._sprache), False
-            ):
-                zaehler["suggested"] += 1
-
-        return zaehler
-
-    def _describe(self, state: State) -> dict[str, Any]:
+    def _describe(self, state: State, *, regeln: int | None = None) -> dict[str, Any]:
         metadata = self.metadata_for(state.entity_id)
         ueberwacht = state.entity_id in self._config.entities
-        regeln = len(self._config.rules_for(state.entity_id))
+        if regeln is None:
+            regeln = len(self._config.rules_for(state.entity_id))
 
-        eintrag: dict[str, Any] = {
+        return {
             "entity_id": state.entity_id,
             "name": state.name,
             "domain": state.domain,
@@ -269,20 +287,13 @@ class DiscoveryEngine:
             "area_name": self._area_name(metadata.area_id if metadata else None),
             "monitored": ueberwacht,
             "rule_count": regeln,
+            # Bewusst *keine* Vorschlagszahl: sie liesse sich hier nur aus
+            # Metadaten bilden, waehrend die tatsaechliche Liste zusaetzlich
+            # aus der Historie entsteht. Eine Null neben zwei sichtbaren
+            # Vorschlaegen ist schlechter als gar keine Angabe. Gemeldet wird
+            # nur, ob ueberhaupt etwas zu erwarten ist.
+            "has_suggestions": not ueberwacht and self._hat_vorschlaege(state),
         }
-
-        # Bewusst *keine* Vorschlagszahl: sie liesse sich hier nur aus
-        # Metadaten bilden, waehrend die tatsaechliche Liste zusaetzlich aus
-        # der Historie entsteht. Eine Null neben zwei sichtbaren Vorschlaegen
-        # ist schlechter als gar keine Angabe. Gemeldet wird nur, ob
-        # ueberhaupt etwas zu erwarten ist.
-        eintrag["has_suggestions"] = bool(
-            not ueberwacht
-            and metadata is not None
-            and _ohne_unsichere(build_suggestions(metadata, sprache=self._sprache), False)
-        )
-
-        return eintrag
 
     # -- Metadaten -------------------------------------------------------
 

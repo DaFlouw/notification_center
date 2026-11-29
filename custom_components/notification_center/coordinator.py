@@ -170,17 +170,27 @@ class NotificationCenterRuntime:
         der alten Bedingung und waere sonst nicht mehr nachvollziehbar.
         """
         bestand = self.config.rules.get(rule.rule_id)
+        # Eine Stufe gehoert zu ihrer Gruppe: geaendert wird damit die Gruppe,
+        # vor dem Speichern und danach -- falls die Stufe sie wechselt.
+        gruppen = {kennung for kennung in (bestand and bestand.group_id, rule.group_id) if kennung}
         self.config.add_rule(rule)
 
-        if bestand is not None:
-            await self.notification_engine.async_close_rules(
-                [rule.rule_id], CloseReason.RULE_DISABLED
-            )
+        zu_beenden = [rule.rule_id] if bestand is not None else []
+        for kennung in gruppen:
+            gruppe = self.config.groups.get(kennung)
+            if gruppe is not None:
+                zu_beenden.extend(stufe.rule_id for stufe in gruppe.rules)
+            self.rule_engine.async_forget_group(kennung)
+        if zu_beenden:
+            await self.notification_engine.async_close_rules(zu_beenden, CloseReason.RULE_DISABLED)
 
         await self.async_config_changed()
         # Die Regel wartet nicht auf den naechsten Zustandswechsel: liegt ihre
         # Bedingung schon an, meldet sie jetzt (Issue 11).
-        self.rule_engine.async_evaluate_saved(rule_ids=[rule.rule_id])
+        self.rule_engine.async_evaluate_saved(
+            rule_ids=[rule.rule_id],
+            group_ids=[kennung for kennung in gruppen if kennung in self.config.groups],
+        )
 
     async def async_import_rules(self, plan: ImportPlan) -> None:
         """Legt an, was ein Importplan vorsieht.

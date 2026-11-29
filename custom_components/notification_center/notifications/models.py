@@ -116,11 +116,17 @@ class NotificationEvent:
     close_reason: CloseReason | None = None
     schema_version: int = MODEL_SCHEMA_VERSION
 
+    #: Wann eine Automations-Notification von selbst endet. Gespeichert,
+    #: damit die Frist einen Neustart ueberdauert.
+    expires_at: datetime | None = None
+
     def __post_init__(self) -> None:
         if self.start_time.tzinfo is None:
             raise ValueError("start_time muss zeitzonenbewusst sein")
         if self.end_time is not None and self.end_time.tzinfo is None:
             raise ValueError("end_time muss zeitzonenbewusst sein")
+        if self.expires_at is not None and self.expires_at.tzinfo is None:
+            raise ValueError("expires_at muss zeitzonenbewusst sein")
 
     # -- Dauer ----------------------------------------------------------
 
@@ -193,6 +199,7 @@ class NotificationEvent:
             # Das Frontend kennzeichnet damit, was von Hand deaktiviert wurde,
             # und bietet nur dort das Wiederaktivieren an.
             "close_reason": str(self.close_reason) if self.close_reason else None,
+            "expires_at": self.expires_at.isoformat() if self.expires_at else None,
         }
 
 

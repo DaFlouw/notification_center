@@ -55,7 +55,17 @@ const ANTWORTEN = {
   get_active: () => GET_ACTIVE,
   get_counts: () => GET_COUNTS,
   get_history: () => GET_HISTORY,
-  discover: () => DISCOVER,
+  // Nach der Suche gefiltert, damit sich Antworten auf verschiedene Suchen
+  // unterscheiden lassen.
+  discover: (n) => {
+    const begriff = (n.search || "").toLowerCase();
+    return {
+      ...DISCOVER,
+      entities: DISCOVER.entities.filter((e) =>
+        `${e.entity_id} ${e.name}`.toLowerCase().includes(begriff)
+      ),
+    };
+  },
   get_suggestions: () => GET_SUGGESTIONS,
   save_rule: (n) => ({ api_version: 1, version: VERSION, rule: n.rule }),
   // Der Plan wie im Backend, vereinfacht: neu, ausser die Entity fehlt.
@@ -141,6 +151,9 @@ const hass = {
       if (antwort === undefined) {
         throw new Error(`Pruefstand kennt das Kommando nicht: ${nachricht.type}`);
       }
+      // Eine Antwort laesst sich verzoegern, um Reihenfolgen nachzustellen.
+      const warten = window.__verzoegerung?.(kommando, nachricht) || 0;
+      if (warten) await new Promise((fertig) => setTimeout(fertig, warten));
       return antwort(nachricht);
     },
     async subscribeMessage(rueckruf, nachricht) {

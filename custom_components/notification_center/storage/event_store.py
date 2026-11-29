@@ -62,6 +62,7 @@ _COLUMNS = (
     "notification_id",
     "owner",
     "close_reason",
+    "expires_at",
 )
 
 _SCHEMA_V1 = """
@@ -110,6 +111,12 @@ CREATE INDEX IF NOT EXISTS idx_events_area
 -- Owner und notification_id sind zusammen eindeutig (Spezifikation 25).
 CREATE INDEX IF NOT EXISTS idx_events_owner
     ON events (owner, notification_id) WHERE source = 'automation';
+"""
+
+#: Version 2: die Frist einer Automations-Notification. Bis dahin lebte sie
+#: nur als Timer im Speicher, und nach einem Neustart lief nichts mehr ab.
+_SCHEMA_V2 = """
+ALTER TABLE events ADD COLUMN expires_at REAL;
 """
 
 
@@ -219,6 +226,11 @@ class EventStore:
                 db.execute("PRAGMA user_version=1")
                 current = 1
                 _LOGGER.debug("Event-Datenbank auf Schemaversion 1 angelegt")
+            if current < 2:
+                db.executescript(_SCHEMA_V2)
+                db.execute("PRAGMA user_version=2")
+                current = 2
+                _LOGGER.debug("Event-Datenbank auf Schemaversion 2 gebracht")
             # Kuenftige Migrationen folgen hier aufsteigend.
             db.commit()
 
@@ -282,6 +294,7 @@ class EventStore:
             "notification_id": event.notification_id,
             "owner": event.owner,
             "close_reason": str(event.close_reason) if event.close_reason else None,
+            "expires_at": _to_epoch(event.expires_at),
         }
 
     @staticmethod
@@ -308,6 +321,7 @@ class EventStore:
             notification_id=row["notification_id"],
             owner=row["owner"],
             close_reason=CloseReason(row["close_reason"]) if row["close_reason"] else None,
+            expires_at=_from_epoch(row["expires_at"]),
         )
 
     # -- Lesen -----------------------------------------------------------

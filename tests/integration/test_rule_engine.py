@@ -819,3 +819,21 @@ async def test_fehlende_partner_entity_laesst_die_regel_stumm(
     await hass.async_block_till_done()
 
     assert aktive(laufzeit) == 0
+
+
+# -- Code-Review ---------------------------------------------------------------
+
+
+async def test_der_timer_einer_geloeschten_regel_endet(hass: HomeAssistant, runtime) -> None:
+    """Auch wenn die Entity eine weitere Regel behaelt."""
+    await runtime.async_save_rule(fensterregel(rule_id="rule_kurz", duration_seconds=600))
+    await runtime.async_save_rule(fensterregel(rule_id="rule_lang", duration_seconds=3600))
+    hass.states.async_set(FENSTER, "on")
+    await hass.async_block_till_done()
+    assert "rule_lang" in runtime.rule_engine._timers
+
+    await runtime.async_delete_rule("rule_lang")
+
+    assert "rule_lang" not in runtime.rule_engine._timers
+    assert "rule_lang" not in runtime.rule_engine._rule_states
+    assert "rule_kurz" in runtime.rule_engine._timers

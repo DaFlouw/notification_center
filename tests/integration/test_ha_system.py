@@ -270,3 +270,28 @@ async def test_abgleich_ruehrt_fremde_meldungen_nicht_an(
 
     alle = runtime.notification_engine.active_events()
     assert [ereignis.message for ereignis in alle] == ["Von einer Automation"]
+
+
+async def test_ein_unlesbarer_bestand_beendet_nichts(
+    hass: HomeAssistant, config_entry: MockConfigEntry, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Code-Review: ``{}`` statt ``None`` hielt die Glocke fuer leer und beendete alles."""
+    pn.async_create(hass, "Bleibt", title="Test", notification_id="bleibt")
+    await hass.async_block_till_done()
+    laufzeit = await _einrichten(hass, config_entry)
+    assert len(systemmeldungen(laufzeit)) == 1
+
+    def kaputt(_hass):
+        raise RuntimeError("geaendert")
+
+    monkeypatch.setattr(pn, "_async_get_or_create_notifications", kaputt)
+    await laufzeit.system_notifications._async_abgleichen()
+    await hass.async_block_till_done()
+
+    assert len(systemmeldungen(laufzeit)) == 1
+
+    monkeypatch.delattr(pn, "_async_get_or_create_notifications")
+    await laufzeit.system_notifications._async_abgleichen()
+    await hass.async_block_till_done()
+
+    assert len(systemmeldungen(laufzeit)) == 1

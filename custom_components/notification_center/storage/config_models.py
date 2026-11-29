@@ -253,26 +253,59 @@ class ConfigDocument:
         """
         if rule.entity_id not in self.entities:
             raise ConfigError(f"Regel verweist auf eine nicht ueberwachte Entity: {rule.entity_id}")
+
+        # Eine Stufe lebt zweimal: in ``rules`` und in ihrer Gruppe. Wird nur
+        # ``rules`` ersetzt, wertet die Gruppe die alte Stufe weiter aus --
+        # und eine aus der Gruppe geloeste Stufe liefe dort *und* als
+        # Einzelregel. Beide Stellen werden deshalb gemeinsam gefuehrt.
+        bisher = self.rules.get(rule.rule_id)
+        if bisher is not None and bisher.group_id and bisher.group_id != rule.group_id:
+            self._aus_gruppe_loesen(bisher)
+        if rule.group_id is not None:
+            self._in_gruppe_setzen(rule)
         self.rules[rule.rule_id] = rule
+
+    def _in_gruppe_setzen(self, rule: Rule) -> None:
+        """Ersetzt eine Stufe in ihrer Gruppe oder fuegt sie hinzu.
+
+        Der Neubau der Gruppe prueft die Stufen erneut -- eine bearbeitete
+        Stufe, die die Eskalationsreihenfolge bricht, wird abgewiesen.
+        """
+        assert rule.group_id is not None
+        gruppe = self.groups.get(rule.group_id)
+        if gruppe is None:
+            raise ConfigError(f"Regel verweist auf eine unbekannte Gruppe: {rule.group_id}")
+        stufen = tuple(item for item in gruppe.rules if item.rule_id != rule.rule_id)
+        self.groups[gruppe.group_id] = RuleGroup(
+            group_id=gruppe.group_id,
+            entity_id=gruppe.entity_id,
+            name=gruppe.name,
+            rules=(*stufen, rule),
+            schema_version=gruppe.schema_version,
+        )
+
+    def _aus_gruppe_loesen(self, rule: Rule) -> None:
+        """Nimmt eine Stufe aus ihrer Gruppe; die letzte nimmt die Gruppe mit."""
+        if not rule.group_id or rule.group_id not in self.groups:
+            return
+        gruppe = self.groups[rule.group_id]
+        verbleibend = tuple(item for item in gruppe.rules if item.rule_id != rule.rule_id)
+        if verbleibend:
+            self.groups[rule.group_id] = RuleGroup(
+                group_id=gruppe.group_id,
+                entity_id=gruppe.entity_id,
+                name=gruppe.name,
+                rules=verbleibend,
+                schema_version=gruppe.schema_version,
+            )
+        else:
+            del self.groups[rule.group_id]
 
     def remove_rule(self, rule_id: str) -> Rule:
         if rule_id not in self.rules:
             raise ConfigError(f"Unbekannte Regel: {rule_id}")
         rule = self.rules.pop(rule_id)
-        if rule.group_id and rule.group_id in self.groups:
-            verbleibend = tuple(
-                item for item in self.groups[rule.group_id].rules if item.rule_id != rule_id
-            )
-            if verbleibend:
-                gruppe = self.groups[rule.group_id]
-                self.groups[rule.group_id] = RuleGroup(
-                    group_id=gruppe.group_id,
-                    entity_id=gruppe.entity_id,
-                    name=gruppe.name,
-                    rules=verbleibend,
-                )
-            else:
-                del self.groups[rule.group_id]
+        self._aus_gruppe_loesen(rule)
         return rule
 
     def add_group(self, group: RuleGroup) -> None:
