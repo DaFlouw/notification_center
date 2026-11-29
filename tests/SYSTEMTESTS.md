@@ -300,6 +300,9 @@ loeschen` und `Entfernen` duerfen dabei folgenlos ausgeloest werden.
 | L79 | Ein Doppelklick auf *Speichern* legt eine neue Regel nur einmal an |
 | L80 | Eine verspaetete Antwort auf eine alte Suche ueberschreibt die neue nicht |
 | L81 | Nach *Entity ersetzen* traegt die Seite den Namen der neuen Entity |
+| L82 | Das Loeschkreuz der Historie steht abgesetzt von *Wieder aktivieren* und erscheint erst unter dem Zeiger |
+| L83 | Die gewaehlte Kachel traegt einen Ring, die anderen treten zurueck |
+| L84 | Seiten- und Filterwechsel blenden ein, Live-Aktualisierungen nicht |
 
 **L46 gehoert an die Anlage.** Der Pruefstand zeigt, *was* die Oberflaeche
 abschickt; ob das Backend es annimmt, zeigt nur die laufende Instanz. Die in

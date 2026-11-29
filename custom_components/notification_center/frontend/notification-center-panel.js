@@ -74,6 +74,24 @@ const EINMALIG = new Set([
   "skip-setup",
 ]);
 
+/**
+ * Aktionen, nach denen die Liste sanft eingeblendet wird.
+ *
+ * Nur Filter: sie tauschen den Inhalt aus, und ohne Uebergang springt er.
+ * Alles andere -- vor allem die Aktualisierungen aus Home Assistant, die
+ * das Panel jedes Mal vollstaendig neu zeichnen -- blendet nicht ein, sonst
+ * flackerte die Liste bei jeder Zustandsaenderung.
+ */
+const EINBLENDEN = new Set([
+  "filter-dashboard",
+  "show-today",
+  "set-period",
+  "set-rule-filter",
+  "set-rule-group",
+  "set-discovery-status",
+  "set-domain",
+]);
+
 /** Unter diesem Schluessel merkt sich der Browser die Ansicht der Regeln. */
 const ANSICHT_SCHLUESSEL = "notification-center.regelansicht";
 
@@ -198,6 +216,9 @@ class NotificationCenterPanel extends HTMLElement {
   #setupErledigt = true;
   #backendZuAlt = false;
   #fehler = null;
+
+  /** Was beim naechsten fertigen Zeichnen eingeblendet wird: ``page``, ``list`` oder nichts. */
+  #einblenden = null;
 
   /** Fortlaufende Nummer der letzten Anfrage je Liste, gegen veraltete Antworten. */
   #anfragen = { history: 0, discovery: 0 };
@@ -661,6 +682,7 @@ class NotificationCenterPanel extends HTMLElement {
     const handler = this.#aktionen[aktion];
     if (!handler) return;
 
+    if (EINBLENDEN.has(aktion)) this.#einblenden ??= "list";
     const gesperrt = EINMALIG.has(aktion);
     if (gesperrt) {
       if (this.#laufend.has(aktion)) return;
@@ -1185,6 +1207,7 @@ class NotificationCenterPanel extends HTMLElement {
     if (this.#seite === seite) return;
     this.#seite = seite;
     this.#fehler = null;
+    this.#einblenden = "page";
     // Ein Import in der Vorschau verfaellt, wer die Seite verlaesst.
     this.#import = null;
 
@@ -1219,7 +1242,7 @@ class NotificationCenterPanel extends HTMLElement {
           ).join("")}
         </nav>
       </header>
-      <main>
+      <main${this.#einblenden ? ` class="enter-${this.#einblenden}"` : ""}>
         ${this.#versionshinweis()}
         ${
           this.#fehler
@@ -1234,6 +1257,11 @@ class NotificationCenterPanel extends HTMLElement {
     `;
 
     this.#stelleFokusHer(fokus);
+
+    // Eingeblendet wird, was fertig geladen ist. Waehrend eine Seite noch
+    // laedt, bleibt der Wunsch stehen -- sonst blendete nur der Hinweis
+    // "Wird geladen" ein, und die eigentliche Liste spraenge danach doch.
+    if (!this.shadowRoot.querySelector("main .loading")) this.#einblenden = null;
   }
 
   /**

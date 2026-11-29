@@ -1363,6 +1363,55 @@ const FAELLE = [
     },
   },
 
+  // -- Feinschliff: Abstand, Kacheln, Uebergaenge ---------------------------
+  {
+    id: "L82",
+    titel: "Das Loeschkreuz der Historie steht abgesetzt von 'Wieder aktivieren'",
+    async fn() {
+      await seite("history");
+      const zeile = [...SR().querySelectorAll(".row")].find(
+        (z) => z.querySelector('[data-action="reactivate-event"]') && z.querySelector('[data-action="delete-event"]')
+      );
+      pruefe(Boolean(zeile), "keine Zeile mit beiden Knoepfen im Prüfstand");
+      const links = zeile.querySelector('[data-action="reactivate-event"]').getBoundingClientRect();
+      const rechts = zeile.querySelector('[data-action="delete-event"]').getBoundingClientRect();
+      pruefe(rechts.left - links.right >= 20, `nur ${Math.round(rechts.left - links.right)} px Abstand`);
+      if (matchMedia("(hover: hover)").matches) {
+        const kreuz = zeile.querySelector('[data-action="delete-event"]');
+        gleich(getComputedStyle(kreuz).opacity, "0", "Kreuz ohne Zeiger sichtbar");
+      }
+    },
+  },
+  {
+    id: "L83",
+    titel: "Die gewaehlte Kachel traegt einen Ring, die anderen treten zurueck",
+    async fn() {
+      await seite("dashboard");
+      await klick(".tile.alarm");
+      const gewaehlt = element('.tile[aria-pressed="true"]');
+      pruefe(getComputedStyle(gewaehlt).boxShadow !== "none", "kein Ring an der gewaehlten Kachel");
+      pruefe(SR().querySelectorAll(".tile.dimmed").length > 0, "die anderen Kacheln treten nicht zurueck");
+      await klick(".tile.alarm");
+    },
+  },
+  {
+    id: "L84",
+    titel: "Seiten- und Filterwechsel blenden ein, Aktualisierungen nicht",
+    async fn() {
+      await seite("rules");
+      await seite("dashboard");
+      gleich(element("main").className, "enter-page", "Seitenwechsel");
+      // Ein Live-Update zeichnet das Panel vollstaendig neu -- genau dann
+      // darf nichts einblenden, sonst flackert die Liste bei jedem Ereignis.
+      window.__push(await P().hass.connection.sendMessagePromise({ type: "notification_center/get_active" }));
+      await ruhe();
+      gleich(element("main").className, "", "Aktualisierung aus Home Assistant");
+      await klick(".tile.alarm");
+      gleich(element("main").className, "enter-list", "Filterwechsel");
+      await klick(".tile.alarm");
+    },
+  },
+
   // -- Deaktivieren -------------------------------------------------------
   {
     id: "L56",

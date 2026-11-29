@@ -204,7 +204,7 @@ function zeile(event, bereichsnamen, locale) {
       ${
         event.active
           ? ""
-          : `<button class="icon-btn" data-action="delete-event" data-event="${escapeHtml(event.event_id)}"
+          : `<button class="icon-btn delete" data-action="delete-event" data-event="${escapeHtml(event.event_id)}"
                      title="${t("history.deleteEntry")}" aria-label="${t("history.deleteEntry")}">${icon("close", 18)}</button>`
       }
     </li>
