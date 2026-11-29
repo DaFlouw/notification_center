@@ -23,6 +23,7 @@ from .rules.models import Rule, RuleGroup
 from .storage.config_models import ConfigDocument, WatchedEntity
 from .storage.config_store import ConfigStore
 from .storage.event_store_async import AsyncEventStore
+from .storage.transfer import ImportPlan
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -180,6 +181,33 @@ class NotificationCenterRuntime:
         # Die Regel wartet nicht auf den naechsten Zustandswechsel: liegt ihre
         # Bedingung schon an, meldet sie jetzt (Issue 11).
         self.rule_engine.async_evaluate_saved(rule_ids=[rule.rule_id])
+
+    async def async_import_rules(self, plan: ImportPlan) -> None:
+        """Legt an, was ein Importplan vorsieht.
+
+        Erst die Entities, dann Regeln und Gruppen -- eine Regel verlangt,
+        dass ihre Entity uebernommen ist. Gespeichert und ausgewertet wird
+        einmal am Ende, nicht je Regel.
+        """
+        for entity_id in plan.adopt:
+            metadata = self.discovery.metadata_for(entity_id)
+            self.config.add_entity(
+                WatchedEntity(
+                    entity_id=entity_id,
+                    device_id=metadata.device_id if metadata else None,
+                    area_id=metadata.area_id if metadata else None,
+                )
+            )
+        for regel in plan.rules:
+            self.config.add_rule(regel)
+        for gruppe in plan.groups:
+            self.config.add_group(gruppe)
+
+        await self.async_config_changed()
+        self.rule_engine.async_evaluate_saved(
+            rule_ids=[regel.rule_id for regel in plan.rules],
+            group_ids=[gruppe.group_id for gruppe in plan.groups],
+        )
 
     async def async_delete_rule(self, rule_id: str) -> None:
         """Entfernt eine Regel und beendet ihre Notification."""

@@ -17,6 +17,7 @@ import { raw } from "../html.js";
 import { t } from "../i18n.js";
 import { icon } from "../icons.js";
 import { renderEditor } from "./editor.js";
+import { transferFuss } from "./transfer.js";
 
 const OPERATOREN = ["gt", "gte", "lt", "lte", "eq"];
 
@@ -116,6 +117,7 @@ export function renderRuleOverview(state) {
   const {
     entities = [],
     rules = [],
+    notice = null,
     loading,
     names = {},
     active = [],
@@ -141,6 +143,11 @@ export function renderRuleOverview(state) {
           })}
         </span>
       </div>
+      ${
+        // Eine frische Anlage steht genau hier: ohne Regeln, mit einer Datei
+        // von der alten. Exportieren laesst sich noch nichts.
+        transferFuss({ mitExport: false })
+      }
     `;
   }
 
@@ -163,6 +170,8 @@ export function renderRuleOverview(state) {
   const alleZu = abschnitte.length > 0 && abschnitte.every((a) => istZu(a, zustand, meldend));
 
   return `
+    ${notice ? `<div class="notice" role="status">${escapeHtml(notice)}</div>` : ""}
+
     <section class="card pad filterbar" aria-label="${t("rules.filterLabel")}">
       <div class="bar-top">
         <label class="search">
@@ -223,6 +232,8 @@ export function renderRuleOverview(state) {
     }
 
     ${ohneRegel(entities, rules)}
+
+    ${transferFuss()}
   `;
 }
 

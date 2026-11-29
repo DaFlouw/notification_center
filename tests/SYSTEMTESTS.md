@@ -289,6 +289,14 @@ loeschen` und `Entfernen` duerfen dabei folgenlos ausgeloest werden.
 | L68 | *Ohne Regel uebernehmen* am Vorschlag fuehrt ebenfalls in den Editor |
 | L69 | Die Filterleiste steht auf allen drei Seiten an derselben Stelle |
 | L70 | Der Seitengrund fuellt das Fenster, auch wenn ein Filter fast alles ausblendet |
+| L71 | Das Loeschen eines einzelnen Eintrags fragt nach und bricht auf Abbruch ab |
+| L72 | *Exportieren* im Editor laedt den Stand des Editors herunter, auch ungespeichert |
+| L73 | *Aus Datei laden* fuellt den Editor fuer diese Entity und speichert nichts |
+| L74 | Mehrere Regeln in der Datei: der Editor laesst waehlen |
+| L75 | *Alle Regeln exportieren* laedt den ganzen Bestand herunter |
+| L76 | *Regeln importieren* zeigt erst den Plan und legt erst auf Klick an |
+| L77 | *Abbrechen* in der Vorschau legt nichts an |
+| L78 | Eine fremde Datei wird mit einem lesbaren Grund abgelehnt |
 
 **L46 gehoert an die Anlage.** Der Pruefstand zeigt, *was* die Oberflaeche
 abschickt; ob das Backend es annimmt, zeigt nur die laufende Instanz. Die in
@@ -374,6 +382,24 @@ was der Pruefstand nicht sieht -- Theme, echte Daten, die Seitenleiste.
 | Q13 | Dashboard: *Einstellungen* | Oeffnet die Seite der Integration, ohne die Oberflaeche neu zu laden. |
 | Q14 | Discovery: Zahlen | *Ueberwacht* minus *Ohne Regel* ergibt die Zahl der Entities mit Regeln; *Weitere laden* zeigt fuenfzig mehr. |
 | Q15 | Protokoll nach dem Laden des Panels | Kein Fehler *the name "notification-center-panel" has already been used*. |
+
+## S -- Regeln exportieren und importieren
+
+An der laufenden Instanz, mit Wegwerf-Entities (`NC Test …`) und den Regeln
+daran. Die Dateien bleiben lokal; sie enthalten echte Kennungen und gehoeren
+nicht ins Repository.
+
+| ID | Fall | Erwartung |
+|----|------|-----------|
+| S1 | Im Editor einer Testregel *Exportieren* | Datei `notification-center-regel-….json` mit genau dieser Regel; Kopf `format`, `version`, `exported_at`, `integration_version`. |
+| S2 | Neue Regel an einer zweiten Test-Entity, *Aus Datei laden* mit der Datei aus S1 | Editor gefuellt, Entity die zweite; nichts gespeichert, bis *Speichern*. |
+| S3 | Unter der Uebersicht *Alle Regeln exportieren* | Alle Regeln und Gruppen; Stufen einer Gruppe nur in der Gruppe. |
+| S4 | *Regeln importieren* mit der Datei aus S3, unveraendert | Alle Eintraege *schon vorhanden*; Knopf gesperrt; nichts angelegt. |
+| S5 | Eine Testregel loeschen, dann S4 erneut | Genau diese Regel *neu*; nach *importieren* wieder da, mit neuer Kennung. |
+| S6 | Datei aus S3 mit einer erfundenen Entity-ID in einer Regel | Diese Regel *Entity fehlt*, mit Kennung benannt; die uebrigen unberuehrt. |
+| S7 | Eine beliebige andere JSON-Datei waehlen | Meldung *kein Regel-Export*; kein Aufruf von `import_rules`. |
+| S8 | `import_rules` direkt, ohne `dry_run` | Nur der Plan; `applied: false`; `get_config` unveraendert. |
+| S9 | Abgeschlossenen Eintrag der Historie loeschen, Rueckfrage abbrechen | Eintrag bleibt; erst nach Bestaetigung weg. Nur an einem selbst erzeugten `TC-`-Eintrag. |
 
 ## R -- Aussehen nach dem Konzept
 

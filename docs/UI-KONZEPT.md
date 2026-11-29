@@ -1,6 +1,6 @@
 # Gestaltungskonzept des Panels
 
-Stand: 1.5.1. Dieses Dokument beschreibt, wie das Panel aussieht und warum.
+Stand: 1.6.0. Dieses Dokument beschreibt, wie das Panel aussieht und warum.
 Es ist verbindlich: weicht die Umsetzung ab, ist die Umsetzung falsch oder
 dieses Dokument wird geändert – nicht stillschweigend eines von beiden.
 
@@ -157,7 +157,8 @@ Filterkarte mit Suchfeld, Zeitraum als Umschalter und den übrigen Filtern als
 Auswahlfelder. Die Einträge sind nach Tagen gegliedert. Was noch läuft, ist
 getönt und trägt »aktiv«; was von Hand deaktiviert wurde, hat einen
 gestrichelten Rahmen, das Kennzeichen »deaktiviert« und den Knopf »Wieder
-aktivieren«. Laufende Einträge lassen sich nicht löschen.
+aktivieren«. Laufende Einträge lassen sich nicht löschen; ein abgeschlossener
+fragt vor dem Löschen nach, wie »Alle löschen« auch.
 
 ### 5.4 Regeln
 
@@ -190,6 +191,12 @@ Darunter:
    Differenz zwischen »überwacht« und den Regeln nirgends zu sehen. Je Zeile
    »Regel erstellen« und »Entfernen«.
 
+Ganz unten, rechtsbündig und leise: »Alle Regeln exportieren« und »Regeln
+importieren«. Ohne Regeln steht nur »Regeln importieren« da, unter dem
+Hinweis auf die Discovery – eine frische Anlage mit der Datei der alten steht
+genau dort. Nach einem Import meldet ein Hinweis über der Filterleiste, wie
+viele Regeln angelegt und wie viele Entities dabei übernommen wurden.
+
 Die Seite einer Entity zeigt ihre Regeln als Blöcke, darunter »Regel
 erstellen«, »Entity ersetzen« und, abgesetzt rechts, »Entity entfernen«.
 
@@ -215,10 +222,43 @@ Titel »Regel für …« mit der Kennung, rechts »Abbrechen« und »Speichern«
 4. **Schritt 3, Was soll erscheinen?** – der Typ als drei Kacheln mit einem
    Halbsatz, wofür er gedacht ist; der Text; die Platzhalter als Knöpfe.
 
-Unten links »Regel löschen« (nur bei einer vorhandenen Regel), rechts noch
-einmal »Abbrechen« und »Speichern«.
+Unten links »Regel löschen« (nur bei einer vorhandenen Regel), daneben leise
+»Exportieren« und »Aus Datei laden«; rechts noch einmal »Abbrechen« und
+»Speichern«.
 
-### 5.6 Discovery
+- **Exportieren** lädt den Stand des Editors als Datei herunter, auch
+  ungespeichert.
+- **Aus Datei laden** füllt den Editor mit einer Regel aus einer Datei – für
+  die Entity, deren Editor offen ist. Bedingungen, die in der Datei die Entity
+  der Regel selbst meinten, meinen danach diese; Bedingungen auf andere
+  Entities bleiben. So zieht eine Regel vom Küchenfenster aufs Badfenster um.
+  Gespeichert wird erst mit »Speichern«; bis dahin sagt ein Hinweis unter dem
+  Titel, dass die Regel aus der Datei kommt. Enthält die Datei mehrere Regeln,
+  erscheint über dem Ablauf eine Auswahl, je Regel mit ihrem Meldungstext.
+
+### 5.6 Regeln importieren
+
+Eine eigene Seite wie der Editor, unter dem Reiter »Regeln«. Oben »← Alle
+Regeln«, der Titel und der Dateiname, rechts »Abbrechen« und »n Regeln
+importieren« – gesperrt, wenn nichts anzulegen ist.
+
+Darunter eine Karte mit je einer Pille für jeden Ausgang, der vorkommt, einem
+Satz, was der Import tut, und den Entities, die dabei in die Überwachung
+übernommen werden. Dann je Eintrag der Datei eine Zeile: der Ausgang als
+Pille, die Entity, darunter die Bedingung – oder der Grund, warum sie nicht
+angelegt wird –, rechts der Typ.
+
+| Ausgang | Pille | Bedeutung |
+| --- | --- | --- |
+| neu | grün | wird angelegt, mit eigener Kennung |
+| schon vorhanden | neutral | gibt es hier genau so; wird übersprungen |
+| Entity fehlt | gelb | die Entity oder die einer Bedingung gibt es hier nicht |
+| ungültig | rot | der Eintrag ist kaputt; die übrigen bleiben |
+
+Bis zum Klick auf »importieren« geschieht nichts. Wer die Seite verlässt,
+verwirft den Import.
+
+### 5.7 Discovery
 
 Die Filterkarte:
 

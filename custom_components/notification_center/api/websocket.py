@@ -45,6 +45,7 @@ from ..notifications.models import NotificationSource, NotificationType
 from ..rules.models import Rule, RuleGroup, new_id
 from ..storage.config_models import ConfigError, WatchedEntity
 from ..storage.event_store import EventQuery
+from ..storage.transfer import TransferError, plan_import
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -390,6 +391,41 @@ async def ws_save_rule(hass, connection, msg, runtime) -> None:
 
 
 @websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{WS_PREFIX}/import_rules",
+        vol.Required("document"): dict,
+        vol.Optional("dry_run", default=True): bool,
+    }
+)
+@websocket_api.async_response
+@_requires_runtime
+async def ws_import_rules(hass, connection, msg, runtime) -> None:
+    """Plant einen Regel-Import und fuehrt ihn auf Wunsch aus.
+
+    Ohne ``dry_run: false`` geschieht nichts: die Antwort sagt nur, was
+    geschaehe. Ausgefuehrt wird der Plan, wie er *jetzt* aussieht -- nicht
+    der von vorhin. Wer dazwischen eine Regel angelegt hat, bekommt sie
+    deshalb nicht doppelt.
+    """
+    try:
+        plan = plan_import(
+            msg["document"],
+            entity_exists=lambda entity_id: hass.states.get(entity_id) is not None,
+            monitored=runtime.config.entities.keys(),
+            existing_rules=runtime.config.rules.values(),
+            existing_groups=runtime.config.groups.values(),
+        )
+    except TransferError as err:
+        connection.send_error(msg["id"], f"import_{err.code}", str(err))
+        return
+
+    anwenden = not msg["dry_run"] and bool(plan.rules or plan.groups)
+    if anwenden:
+        await runtime.async_import_rules(plan)
+    connection.send_result(msg["id"], _envelope({**plan.to_dict(), "applied": anwenden}))
+
+
+@websocket_api.websocket_command(
     {vol.Required("type"): f"{WS_PREFIX}/delete_rule", vol.Required("rule_id"): str}
 )
 @websocket_api.async_response
@@ -579,6 +615,7 @@ COMMANDS = (
     ws_remove_entity,
     ws_replace_entity,
     ws_save_rule,
+    ws_import_rules,
     ws_delete_rule,
     ws_save_group,
     ws_set_settings,

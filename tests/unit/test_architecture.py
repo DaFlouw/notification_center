@@ -27,6 +27,7 @@ PURE_MODULES = (
     "rules/intents.py",
     "storage/event_store.py",
     "storage/config_models.py",
+    "storage/transfer.py",
     "discovery/analyzer.py",
     "discovery/states.py",
     "discovery/suggestions.py",
@@ -200,3 +201,19 @@ def test_ausloeser_ohne_dauerhaften_zustand_bleiben_draussen() -> None:
 
     for domaene in ("button", "input_button", "event"):
         assert domaene not in backend, f"{domaene} gehoert nicht in SUPPORTED_DOMAINS"
+
+
+def test_export_und_import_sprechen_dasselbe_format() -> None:
+    """Exportiert wird im Frontend, eingelesen im Backend.
+
+    Beide Seiten nennen Kennung und Version des Formats selbst. Laufen sie
+    auseinander, lehnt der Import jede frisch exportierte Datei ab.
+    """
+    from custom_components.notification_center.storage.transfer import (
+        TRANSFER_FORMAT,
+        TRANSFER_VERSION,
+    )
+
+    quelle = (_PACKAGE / "frontend" / "transfer.js").read_text(encoding="utf-8")
+    assert f'export const TRANSFER_FORMAT = "{TRANSFER_FORMAT}";' in quelle
+    assert f"export const TRANSFER_VERSION = {TRANSFER_VERSION};" in quelle

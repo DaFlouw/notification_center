@@ -16,6 +16,8 @@
 import { escapeHtml, typeLabel } from "../format.js";
 import { t } from "../i18n.js";
 import { icon } from "../icons.js";
+import { beschreibung } from "./rules.js";
+import { dateiFeld } from "./transfer.js";
 
 const ARTEN = ["state_is", "state_is_not", "state_changed_to", "numeric"];
 const OPERATOREN = ["gt", "gte", "lt", "lte", "eq"];
@@ -40,6 +42,8 @@ export function renderEditor(state) {
     names = {},
     current = {},
     labels = {},
+    importAuswahl = null,
+    importHinweis = false,
   } = state;
 
   const name = entityName || entityId;
@@ -66,6 +70,13 @@ export function renderEditor(state) {
       </div>
     </div>
 
+    ${importAuswahl ? auswahlAusDatei(importAuswahl, names) : ""}
+    ${
+      importHinweis
+        ? `<div class="notice" role="status">${t("transfer.loaded")}</div>`
+        : ""
+    }
+
     ${ablauf(entwurf, umfeld)}
 
     <section class="card pad">
@@ -86,18 +97,71 @@ export function renderEditor(state) {
     </section>
 
     <div class="editor-foot">
-      ${
-        entwurf.rule_id
-          ? `<button class="btn ghost danger" data-action="delete-rule"
-                     data-rule="${escapeHtml(entwurf.rule_id)}"
-                     data-entity="${escapeHtml(entityId || "")}">${t("editor.deleteRule")}</button>`
-          : "<span></span>"
-      }
+      <div class="footer-link">
+        ${
+          entwurf.rule_id
+            ? `<button class="btn ghost danger" data-action="delete-rule"
+                       data-rule="${escapeHtml(entwurf.rule_id)}"
+                       data-entity="${escapeHtml(entityId || "")}">${t("editor.deleteRule")}</button>`
+            : ""
+        }
+        <!--
+          Uebertragen: diese Regel als Datei, oder eine Regel aus einer Datei
+          in diesen Editor -- fuer diese Entity, zum Pruefen vor dem Speichern.
+        -->
+        <button class="btn quiet" data-action="export-rule">${t("transfer.exportRule")}</button>
+        <button class="btn quiet" data-action="pick-import" data-target="editor">${t(
+          "transfer.loadFromFile"
+        )}</button>
+        ${dateiFeld("editor")}
+      </div>
       <div class="footer-link">
         <button class="action secondary" data-action="cancel-rule">${t("common.cancel")}</button>
         <button class="action" data-action="save-rule">${t("common.save")}</button>
       </div>
     </div>
+  `;
+}
+
+/**
+ * Mehrere Regeln in der Datei: welche soll in den Editor?
+ *
+ * Jede steht mit ihrer Entity aus der Datei und ihrer Bedingung da; geladen
+ * wird sie trotzdem fuer die Entity, deren Editor offen ist.
+ */
+function auswahlAusDatei(kandidaten, names) {
+  return `
+    <section class="card pad">
+      <div class="flow-head">
+        <h3>${t("transfer.chooseRule", { count: kandidaten.length })}</h3>
+        <button class="link" data-action="cancel-import-choice">${t("common.cancel")}</button>
+      </div>
+      <ul class="rows">
+        ${kandidaten
+          .map(
+            (regel, index) => `
+              <li class="row">
+                <span class="pill ${escapeHtml(regel.type || "")}">${escapeHtml(typeLabel(regel.type))}</span>
+                <span class="row-body">
+                  <!-- Der Text unterscheidet Regeln mit gleicher Bedingung. -->
+                  <span class="entity-name">${escapeHtml(
+                    regel.message_template || names[regel.entity_id] || regel.entity_id || ""
+                  )}</span>
+                  <span class="row-sub">${escapeHtml(
+                    [names[regel.entity_id] || regel.entity_id, beschreibung(regel, names)]
+                      .filter(Boolean)
+                      .join(" · ")
+                  )}</span>
+                </span>
+                <button class="btn" data-action="choose-import-rule" data-index="${index}">${t(
+                  "transfer.take"
+                )}</button>
+              </li>
+            `
+          )
+          .join("")}
+      </ul>
+    </section>
   `;
 }
 

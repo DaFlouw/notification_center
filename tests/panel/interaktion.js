@@ -92,6 +92,44 @@ async function seite(id) {
   await bisSichtbar(`nav button[data-page="${id}"][aria-current="page"]`);
 }
 
+/** Legt eine Datei in ein Dateifeld, als haette man sie gewaehlt. */
+async function waehleDatei(auswahl, inhalt, name = "regeln.json") {
+  const feld = element(auswahl);
+  const uebergabe = new DataTransfer();
+  uebergabe.items.add(new File([inhalt], name, { type: "application/json" }));
+  feld.files = uebergabe.files;
+  feld.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+  await ruhe();
+  await ruhe();
+}
+
+/**
+ * Faengt ein Herunterladen ab und liefert Dateiname und Inhalt.
+ *
+ * Das Panel laedt ueber einen unsichtbaren Verweis mit ``download``; dessen
+ * Klick wird hier abgefangen, statt eine Datei zu speichern.
+ */
+async function fangeDownload(handlung) {
+  const original = HTMLAnchorElement.prototype.click;
+  let gefangen = null;
+  HTMLAnchorElement.prototype.click = function () {
+    if (this.download) gefangen = { name: this.download, adresse: this.href };
+    else original.call(this);
+  };
+  try {
+    await handlung();
+    await ruhe();
+  } finally {
+    HTMLAnchorElement.prototype.click = original;
+  }
+  if (!gefangen) throw new Error("es wurde nichts heruntergeladen");
+  const text = await (await fetch(gefangen.adresse)).text();
+  return { name: gefangen.name, daten: JSON.parse(text) };
+}
+
+const REGELDATEI = (rules) =>
+  JSON.stringify({ format: "notification_center.rules", version: 1, rules, groups: [] });
+
 /** Oeffnet den Regel-Editor einer Entity mit zwei Regeln. */
 const HEIZUNG = "climate.schlafzimmer_heizung";
 const REGEL_NUMERISCH = "rule_klima_temp";
@@ -375,6 +413,7 @@ const FAELLE = [
       await seite("history");
       const knopf = element('[data-action="delete-event"]');
       const kennung = knopf.dataset.event;
+      window.__confirmAntwort = true;
       const ab = marke();
       knopf.click();
       await ruhe();
@@ -1110,6 +1149,161 @@ const FAELLE = [
       } finally {
         await klick('[data-action="filter-dashboard"][data-type="alarm"]');
       }
+    },
+  },
+  {
+    id: "L71",
+    titel: "Das Loeschen eines einzelnen Eintrags fragt nach und bricht auf Abbruch ab",
+    async fn() {
+      await seite("history");
+      window.__dialoge.length = 0;
+      window.__confirmAntwort = false;
+      const ab = marke();
+      await klick('[data-action="delete-event"]');
+      window.__confirmAntwort = true;
+      pruefe(window.__dialoge.some((d) => d.art === "confirm"), "es wurde nicht nachgefragt");
+      gleich(anzahl(ab, "delete_event"), 0, "Aufrufe trotz Abbruch");
+    },
+  },
+  {
+    id: "L72",
+    titel: "'Exportieren' im Editor laedt den Stand des Editors herunter, auch ungespeichert",
+    async fn() {
+      await oeffneEditor();
+      await tippe('[data-rule-field="message"]', "Ungespeicherter Text");
+      const { name, daten } = await fangeDownload(() => klick('[data-action="export-rule"]'));
+      pruefe(/^notification-center-regel-schlafzimmer_heizung-\d{4}-\d\d-\d\d\.json$/.test(name), `Dateiname ${name}`);
+      gleich(daten.format, "notification_center.rules", "format");
+      gleich(daten.rules.length, 1, "Anzahl Regeln");
+      gleich(daten.rules[0].message_template, "Ungespeicherter Text", "Meldungstext");
+      gleich(daten.rules[0].entity_id, HEIZUNG, "entity_id");
+      await klick('[data-action="cancel-rule"]');
+    },
+  },
+  {
+    id: "L73",
+    titel: "'Aus Datei laden' fuellt den Editor fuer diese Entity und speichert nichts",
+    async fn() {
+      await seite("rules");
+      await klick('[data-action="edit-rule"][data-rule="rule_kuechenfenster"]');
+      await bisSichtbar(".editor-head");
+      await klick('[data-action="cancel-rule"]');
+      await klick('[data-action="new-rule"]');
+      await bisSichtbar(".editor-head");
+      const ab = marke();
+      await waehleDatei(
+        '[data-import="editor"]',
+        REGELDATEI([
+          {
+            rule_id: "rule_von_anderswo",
+            entity_id: "binary_sensor.anderes_fenster",
+            kind: "state_is",
+            type: "alarm",
+            states: ["on"],
+            duration_seconds: 600,
+            message_template: "Aus der Datei",
+          },
+        ])
+      );
+      gleich(anzahl(ab, "save_rule"), 0, "es wurde schon gespeichert");
+      pruefe(SR().querySelector(".notice"), "kein Hinweis, dass noch zu speichern ist");
+      gleich(element('[data-rule-field="message"]').value, "Aus der Datei", "Meldungstext");
+      await klick('[data-action="save-rule"]');
+      const regel = letztes(ab, "save_rule").nachricht.rule;
+      gleich(regel.entity_id, "binary_sensor.kueche_fenster", "entity_id der offenen Entity");
+      gleich(regel.type, "alarm", "type aus der Datei");
+      gleich(regel.duration_seconds, 600, "duration_seconds aus der Datei");
+      gleich("rule_id" in regel, false, "Kennung aus der Datei uebernommen");
+    },
+  },
+  {
+    id: "L74",
+    titel: "Mehrere Regeln in der Datei: der Editor laesst waehlen",
+    async fn() {
+      await oeffneEditor();
+      const regel = (nachricht) => ({ entity_id: HEIZUNG, kind: "state_is", type: "info", states: ["heat"], message_template: nachricht });
+      await waehleDatei('[data-import="editor"]', REGELDATEI([regel("Erste"), regel("Zweite")]));
+      gleich(SR().querySelectorAll('[data-action="choose-import-rule"]').length, 2, "Auswahl");
+      await klick('[data-action="choose-import-rule"][data-index="1"]');
+      gleich(element('[data-rule-field="message"]').value, "Zweite", "die gewaehlte Regel");
+      pruefe(!SR().querySelector('[data-action="choose-import-rule"]'), "die Auswahl steht noch");
+      const ab = marke();
+      await klick('[data-action="save-rule"]');
+      gleich(letztes(ab, "save_rule").nachricht.rule.rule_id, REGEL_NUMERISCH, "ersetzt die offene Regel");
+    },
+  },
+  {
+    id: "L75",
+    titel: "'Alle Regeln exportieren' laedt den ganzen Bestand herunter",
+    async fn() {
+      await seite("rules");
+      const { name, daten } = await fangeDownload(() => klick('[data-action="export-rules"]'));
+      pruefe(/^notification-center-regeln-\d{4}-\d\d-\d\d\.json$/.test(name), `Dateiname ${name}`);
+      // So viele, wie die Uebersicht zaehlt -- nicht nur die sichtbaren.
+      const gezaehlt = Number(element('.btn.filter.all').textContent.replace(/\D+/g, ""));
+      gleich(daten.rules.length, gezaehlt, "Regeln");
+      gleich(Array.isArray(daten.groups), true, "groups");
+    },
+  },
+  {
+    id: "L76",
+    titel: "'Regeln importieren' zeigt erst den Plan und legt erst auf Klick an",
+    async fn() {
+      await seite("rules");
+      let ab = marke();
+      await waehleDatei(
+        '[data-import="overview"]',
+        REGELDATEI([
+          { entity_id: "binary_sensor.kueche_fenster", kind: "state_is", type: "info", states: ["off"] },
+          { entity_id: "light.gibt_es_hier_nicht", kind: "state_is", type: "info", states: ["on"] },
+        ]),
+        "umzug.json"
+      );
+      await bisSichtbar('[data-action="apply-import"]');
+      gleich(letztes(ab, "import_rules").nachricht.dry_run, true, "erst nur planen");
+      pruefe(window.__text().includes("umzug.json"), "Dateiname fehlt");
+      gleich(SR().querySelectorAll('[data-status]').length, 2, "Eintraege");
+      pruefe(window.__text().includes("Gibt es hier nicht: light.gibt_es_hier_nicht"), "fehlende Entity nicht benannt");
+      gleich(SR().querySelector('nav button[aria-current="page"]').dataset.page, "rules", "Reiter");
+
+      ab = marke();
+      await klick('[data-action="apply-import"]');
+      await bisSichtbar(".notice");
+      gleich(letztes(ab, "import_rules").nachricht.dry_run, false, "jetzt anlegen");
+      pruefe(letztes(ab, "get_config"), "die Uebersicht wurde nicht neu geladen");
+      pruefe(element(".notice").textContent.includes("1 Regel importiert"), element(".notice").textContent);
+    },
+  },
+  {
+    id: "L77",
+    titel: "'Abbrechen' in der Vorschau legt nichts an",
+    async fn() {
+      await seite("rules");
+      await waehleDatei(
+        '[data-import="overview"]',
+        REGELDATEI([{ entity_id: "binary_sensor.kueche_fenster", kind: "state_is", type: "info", states: ["off"] }])
+      );
+      await bisSichtbar('[data-action="cancel-import"]');
+      const ab = marke();
+      await klick('[data-action="cancel-import"]');
+      await bisSichtbar(".filterbar");
+      gleich(anzahl(ab, "import_rules"), 0, "Importaufrufe");
+    },
+  },
+  {
+    id: "L78",
+    titel: "Eine fremde Datei wird mit einem lesbaren Grund abgelehnt",
+    async fn() {
+      await seite("rules");
+      const ab = marke();
+      await waehleDatei('[data-import="overview"]', '{"irgendwas": true}', "falsch.json");
+      gleich(anzahl(ab, "import_rules"), 0, "das Backend wurde gefragt");
+      pruefe(
+        element(".error").textContent.includes("kein Regel-Export"),
+        element(".error").textContent
+      );
+      await waehleDatei('[data-import="overview"]', "{kaputt", "kaputt.json");
+      pruefe(element(".error").textContent.includes("kein gültiges JSON"), element(".error").textContent);
     },
   },
 

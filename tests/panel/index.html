@@ -58,6 +58,22 @@ const ANTWORTEN = {
   discover: () => DISCOVER,
   get_suggestions: () => GET_SUGGESTIONS,
   save_rule: (n) => ({ api_version: 1, version: VERSION, rule: n.rule }),
+  // Der Plan wie im Backend, vereinfacht: neu, ausser die Entity fehlt.
+  import_rules: (n) => {
+    const items = (n.document.rules || []).map((rule, index) => {
+      const fehlt = HASS_STATES[rule.entity_id] ? [] : [rule.entity_id];
+      return {
+        index, kind: "rule", status: fehlt.length ? "missing_entity" : "new",
+        entity_id: rule.entity_id, missing: fehlt, error: null, rule, group: null,
+      };
+    });
+    const neu = items.filter((eintrag) => eintrag.status === "new").length;
+    return {
+      api_version: 1, version: VERSION, items, adopt: [], rule_count: neu,
+      counts: { new: neu, duplicate: 0, missing_entity: items.length - neu, invalid: 0 },
+      applied: n.dry_run === false && neu > 0,
+    };
+  },
   delete_rule: (n) => ({ api_version: 1, version: VERSION, deleted: n.rule_id }),
   add_entities: (n) => ({ api_version: 1, version: VERSION, added: n.entity_ids }),
   remove_entity: (n) => ({ api_version: 1, version: VERSION, removed: n.entity_id }),

@@ -17,6 +17,14 @@ import { adoptStyles } from "./styles.js";
 import { renderDashboard } from "./views/dashboard.js";
 import { LEERER_FILTER, buildQuery, renderHistory } from "./views/history.js";
 import { renderDiscovery, typPillen } from "./views/discovery.js";
+import { renderImport } from "./views/transfer.js";
+import {
+  dateiname,
+  editorKandidaten,
+  exportDokument,
+  fuerEntity,
+  liesDatei,
+} from "./transfer.js";
 import {
   entwurfZuRegel,
   leereBedingung,
@@ -90,6 +98,19 @@ export function istMesswert(stand) {
   return Number.isFinite(Number(stand.state));
 }
 
+/**
+ * Der Text zu einem Fehler beim Import.
+ *
+ * Fehler beim Lesen der Datei kommen aus ``liesDatei`` (``json``,
+ * ``format``, ...), die des Backends als ``import_format`` und so fort.
+ * Beide fuehren auf denselben Text.
+ */
+function transferText(fehler) {
+  const code = String(fehler?.code || "").replace(/^import_/, "");
+  if (["json", "format", "version", "empty"].includes(code)) return t(`transfer.error.${code}`);
+  return fehler?.message || String(fehler);
+}
+
 function merkeAnsicht(ansicht) {
   try {
     localStorage.setItem(
@@ -146,6 +167,12 @@ class NotificationCenterPanel extends HTMLElement {
   #setupErledigt = true;
   #backendZuAlt = false;
   #fehler = null;
+
+  /**
+   * Ein Import in der Vorschau: Dateiname, Inhalt und der Plan des Backends.
+   * Solange er steht, zeigt die Regelseite die Vorschau statt der Uebersicht.
+   */
+  #import = null;
 
   constructor() {
     super();
@@ -394,6 +421,11 @@ class NotificationCenterPanel extends HTMLElement {
   #onChange = (ereignis) => {
     const feld = ereignis.target;
     if (!(feld instanceof HTMLElement)) return;
+
+    if (feld.dataset.import) {
+      this.#dateiGewaehlt(feld.dataset.import, feld);
+      return;
+    }
 
     if (feld.dataset.ruleField) {
       this.#entwurfGeaendert(feld.dataset.ruleField, feld);
@@ -735,6 +767,8 @@ class NotificationCenterPanel extends HTMLElement {
       }
 
       if (aktion === "new-rule") {
+        this.#rules.importHinweis = false;
+        this.#rules.importAuswahl = null;
         this.#rules.entwurf = leereRegel(
           this.#rules.entityId,
           istMesswert(this.#hass?.states?.[this.#rules.entityId])
@@ -750,6 +784,8 @@ class NotificationCenterPanel extends HTMLElement {
           await this.#ladeRegeln(daten.entity, daten.name);
         }
         const regel = this.#rules.rules.find((eintrag) => eintrag.rule_id === daten.rule);
+        this.#rules.importHinweis = false;
+        this.#rules.importAuswahl = null;
         if (regel) {
           // Eigene Kopien der Teilbedingungen: sonst veraendert das Formular
           // die geladene Regel mit, und ein Abbruch waere keiner.
@@ -788,6 +824,64 @@ class NotificationCenterPanel extends HTMLElement {
 
       if (aktion === "cancel-rule") {
         this.#rules.entwurf = null;
+        this.#rules.importHinweis = false;
+        this.#rules.importAuswahl = null;
+        this.#render();
+        return;
+      }
+
+      // -- Export und Import ----------------------------------------------
+
+      if (aktion === "export-rules") {
+        const konfiguration = await api.getConfig(this.#hass);
+        this.#herunterladen(
+          exportDokument(konfiguration, { version: MODULE_VERSION }),
+          dateiname()
+        );
+        return;
+      }
+
+      if (aktion === "export-rule") {
+        // Was im Editor steht, auch wenn es noch nicht gespeichert ist.
+        this.#herunterladen(
+          exportDokument({ rules: [entwurfZuRegel(this.#rules.entwurf)] }, { version: MODULE_VERSION }),
+          dateiname(this.#rules.entityId)
+        );
+        return;
+      }
+
+      if (aktion === "pick-import") {
+        this.shadowRoot.querySelector(`input[data-import="${daten.target}"]`)?.click();
+        return;
+      }
+
+      if (aktion === "choose-import-rule") {
+        const kandidat = this.#rules.importAuswahl?.[Number(daten.index)];
+        if (kandidat) await this.#ladeInEditor(kandidat);
+        return;
+      }
+
+      if (aktion === "cancel-import-choice") {
+        this.#rules.importAuswahl = null;
+        this.#render();
+        return;
+      }
+
+      if (aktion === "cancel-import") {
+        this.#import = null;
+        this.#seite = "rules";
+        await this.#ladeRegeluebersicht();
+        return;
+      }
+
+      if (aktion === "apply-import") {
+        const antwort = await api.importRules(this.#hass, this.#import.dokument, false);
+        this.#import = null;
+        this.#seite = "rules";
+        await this.#ladeRegeluebersicht();
+        this.#ruleOverview.notice = antwort.adopt?.length
+          ? t("transfer.doneAdopted", { count: antwort.rule_count, entities: antwort.adopt.length })
+          : t("transfer.done", { count: antwort.rule_count });
         this.#render();
         return;
       }
@@ -857,6 +951,9 @@ class NotificationCenterPanel extends HTMLElement {
       }
 
       if (aktion === "delete-event") {
+        // Geloescht ist geloescht: auch ein einzelner Eintrag kommt nicht
+        // wieder. Bisher fragte nur "Alle loeschen" nach.
+        if (!confirm(t("panel.confirmDeleteEvent"))) return;
         await api.deleteEvent(this.#hass, daten.event);
         await this.#ladeHistorie();
         return;
@@ -927,6 +1024,88 @@ class NotificationCenterPanel extends HTMLElement {
     }
   }
 
+  /**
+   * Eine Datei wurde gewaehlt -- fuer den Editor oder fuer die Uebersicht.
+   *
+   * Im Editor wird eine Regel in den Entwurf geladen und nichts gespeichert.
+   * In der Uebersicht entsteht zuerst der Plan des Backends; angelegt wird
+   * erst auf "importieren".
+   */
+  async #dateiGewaehlt(ziel, feld) {
+    const datei = feld.files?.[0];
+    // Leeren, damit dieselbe Datei ein zweites Mal gewaehlt werden kann.
+    feld.value = "";
+    if (!datei) return;
+
+    let dokument;
+    try {
+      dokument = liesDatei(await datei.text());
+    } catch (fehler) {
+      this.#fehler = transferText(fehler);
+      this.#render();
+      return;
+    }
+    this.#fehler = null;
+
+    if (ziel === "editor") {
+      const kandidaten = editorKandidaten(dokument);
+      if (!kandidaten.length) {
+        this.#fehler = t("transfer.error.empty");
+      } else if (kandidaten.length === 1) {
+        await this.#ladeInEditor(kandidaten[0]);
+        return;
+      } else {
+        this.#rules.importAuswahl = kandidaten;
+      }
+      this.#render();
+      return;
+    }
+
+    this.#import = { datei: datei.name, dokument, plan: null, loading: true };
+    this.#seite = "rule-import";
+    this.#render();
+    try {
+      this.#import.plan = await api.importRules(this.#hass, dokument, true);
+      this.#import.loading = false;
+    } catch (fehler) {
+      this.#import = null;
+      this.#seite = "rules";
+      this.#fehler = transferText(fehler);
+    }
+    this.#render();
+  }
+
+  /** Laedt eine Regel aus einer Datei in den offenen Editor. */
+  async #ladeInEditor(roh) {
+    const entityId = this.#rules.entityId;
+    const regel = fuerEntity(roh, entityId, this.#rules.entwurf?.rule_id);
+    this.#rules.entwurf = {
+      ...leereRegel(entityId),
+      ...regel,
+      extra_conditions: regel.extra_conditions.map(ohneVerneinung),
+    };
+    this.#rules.importAuswahl = null;
+    this.#rules.importHinweis = true;
+    this.#render();
+    await this.#ladeAlleBedingungsOptionen(this.#rules.entwurf);
+    this.#render();
+  }
+
+  /** Bietet ein Dokument als Datei zum Herunterladen an. */
+  #herunterladen(dokument, name) {
+    const blob = new Blob([`${JSON.stringify(dokument, null, 2)}\n`], { type: "application/json" });
+    const adresse = URL.createObjectURL(blob);
+    const verweis = document.createElement("a");
+    verweis.href = adresse;
+    verweis.download = name;
+    verweis.style.display = "none";
+    // Ausserhalb des Shadow DOM: nicht jeder Browser laedt sonst herunter.
+    document.body.appendChild(verweis);
+    verweis.click();
+    verweis.remove();
+    setTimeout(() => URL.revokeObjectURL(adresse), 1000);
+  }
+
   async #uebernehmeVorschlag(entityId, key) {
     const vorschlaege = this.#discovery.suggestions[entityId] || [];
     const vorschlag = vorschlaege.find((eintrag) => eintrag.key === key);
@@ -964,6 +1143,8 @@ class NotificationCenterPanel extends HTMLElement {
     if (this.#seite === seite) return;
     this.#seite = seite;
     this.#fehler = null;
+    // Ein Import in der Vorschau verfaellt, wer die Seite verlaesst.
+    this.#import = null;
 
     if (seite === "rule-editor") return;
     if (seite === "rules") this.#ladeRegeluebersicht();
@@ -1082,6 +1263,9 @@ class NotificationCenterPanel extends HTMLElement {
         active: this.#dashboard.active,
       });
     }
+    if (this.#seite === "rule-import" && this.#import) {
+      return renderImport({ ...this.#import, names: this.#namen() });
+    }
     if (this.#seite === "rule-editor") {
       return renderRules({
         ...this.#rules,
@@ -1152,7 +1336,7 @@ class NotificationCenterPanel extends HTMLElement {
 
   /** Der Reiter, der als gewaehlt gilt; der Editor gehoert zu den Regeln. */
   #aktiveSeite() {
-    return this.#seite === "rule-editor" ? "rules" : this.#seite;
+    return this.#seite === "rule-editor" || this.#seite === "rule-import" ? "rules" : this.#seite;
   }
 
   /** Die Zahl am Reiter: laufende Meldungen und Regelbestand. */
