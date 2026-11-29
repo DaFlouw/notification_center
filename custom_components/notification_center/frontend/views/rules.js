@@ -21,6 +21,9 @@ import { transferFuss } from "./transfer.js";
 
 const OPERATOREN = ["gt", "gte", "lt", "lte", "eq"];
 
+/** Felder einer Regel, die der Editor nicht zeigt, aber nicht verlieren darf. */
+const BEHALTEN = ["enabled", "title", "auto_end_seconds", "group_id", "level"];
+
 export function leereRegel(entityId, numerisch = false) {
   return {
     entity_id: entityId,
@@ -874,6 +877,13 @@ export function entwurfZuRegel(entwurf) {
   };
 
   if (entwurf.rule_id) regel.rule_id = entwurf.rule_id;
+
+  // Was der Editor nicht bearbeitet, geht unveraendert zurueck. Vorher fiel
+  // es weg, und das Backend setzte die Vorgabe ein: eine abgeschaltete Regel
+  // war nach dem Speichern wieder an, eine Stufe aus ihrer Gruppe geloest.
+  for (const feld of BEHALTEN) {
+    if (entwurf[feld] !== undefined && entwurf[feld] !== null) regel[feld] = entwurf[feld];
+  }
 
   Object.assign(regel, wertfelder(entwurf));
   return regel;

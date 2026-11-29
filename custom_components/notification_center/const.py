@@ -34,7 +34,7 @@ CONFIG_STORE_VERSION: Final = 1
 CONFIG_STORE_MINOR_VERSION: Final = 1
 
 #: Version des SQLite-Schemas (PRAGMA user_version).
-EVENT_DB_SCHEMA_VERSION: Final = 1
+EVENT_DB_SCHEMA_VERSION: Final = 2
 
 #: Version der oeffentlichen WebSocket-API. Wird in jeder Antwort mitgeliefert,
 #: damit ein veraltetes Frontend einen Hinweis statt eines Fehlers zeigt.

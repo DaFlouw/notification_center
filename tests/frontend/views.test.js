@@ -1600,3 +1600,35 @@ describe("Typ-Pillen der Discovery springen nicht", () => {
   });
 });
 
+describe("Speichern behaelt, was der Editor nicht zeigt (Code-Review)", () => {
+  const stufe = {
+    rule_id: "rule_s1",
+    entity_id: "sensor.feuchte",
+    kind: "numeric",
+    type: "warning",
+    operator: "gt",
+    threshold: 60,
+    enabled: false,
+    title: "Feuchte",
+    auto_end_seconds: 300,
+    group_id: "group_1",
+    level: 1,
+  };
+
+  it("gibt Gruppe, Stufe, Schalter, Titel und Endedauer unveraendert zurueck", () => {
+    const regel = entwurfZuRegel(stufe);
+    assert.equal(regel.enabled, false);
+    assert.equal(regel.title, "Feuchte");
+    assert.equal(regel.auto_end_seconds, 300);
+    assert.equal(regel.group_id, "group_1");
+    assert.equal(regel.level, 1);
+  });
+
+  it("schickt bei einer neuen Regel nichts davon mit", () => {
+    const regel = entwurfZuRegel(leereRegel("sensor.feuchte"));
+    for (const feld of ["enabled", "title", "auto_end_seconds", "group_id", "level"]) {
+      assert.equal(feld in regel, false, feld);
+    }
+  });
+});
+

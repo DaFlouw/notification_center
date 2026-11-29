@@ -228,7 +228,8 @@ async def ws_get_config(hass, connection, msg, runtime) -> None:
 @_requires_runtime
 async def ws_discover(hass, connection, msg, runtime) -> None:
     """Entitysuche. Fasst die Datenbank bewusst nicht an."""
-    ergebnis = runtime.discovery.discover_entities(
+    # Ein Durchlauf fuer alles: Treffer, Typ- und Statuszaehler.
+    ergebnis, typen, zaehler = runtime.discovery.discover(
         domain=msg.get("domain"),
         search=msg.get("search"),
         limit=msg.get("limit", 100),
@@ -236,15 +237,7 @@ async def ws_discover(hass, connection, msg, runtime) -> None:
     )
     connection.send_result(
         msg["id"],
-        _envelope(
-            {
-                "entities": ergebnis,
-                "domain_counts": runtime.discovery.domain_counts(msg.get("search")),
-                "status_counts": runtime.discovery.status_counts(
-                    domain=msg.get("domain"), search=msg.get("search")
-                ),
-            }
-        ),
+        _envelope({"entities": ergebnis, "domain_counts": typen, "status_counts": zaehler}),
     )
 
 

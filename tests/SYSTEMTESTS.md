@@ -297,6 +297,9 @@ loeschen` und `Entfernen` duerfen dabei folgenlos ausgeloest werden.
 | L76 | *Regeln importieren* zeigt erst den Plan und legt erst auf Klick an |
 | L77 | *Abbrechen* in der Vorschau legt nichts an |
 | L78 | Eine fremde Datei wird mit einem lesbaren Grund abgelehnt |
+| L79 | Ein Doppelklick auf *Speichern* legt eine neue Regel nur einmal an |
+| L80 | Eine verspaetete Antwort auf eine alte Suche ueberschreibt die neue nicht |
+| L81 | Nach *Entity ersetzen* traegt die Seite den Namen der neuen Entity |
 
 **L46 gehoert an die Anlage.** Der Pruefstand zeigt, *was* die Oberflaeche
 abschickt; ob das Backend es annimmt, zeigt nur die laufende Instanz. Die in

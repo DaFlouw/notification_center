@@ -159,6 +159,11 @@ class HaSystemNotifications:
         verworfen wird: der Rueckruf dazu faellt in die Luecke.
         """
         bestand = self._bestand()
+        if bestand is None:
+            # Ohne Blick auf die Glocke laesst sich nicht sagen, was dort
+            # fehlt. Beendet wird dann nichts -- lieber eine Meldung zu viel
+            # als alle zu wenig.
+            return
 
         for notification_id, meldung in bestand.items():
             await self._async_uebernehmen(notification_id, meldung)
@@ -171,13 +176,16 @@ class HaSystemNotifications:
                 "%s uebernommene Systemnachricht(en) beendet, die es nicht mehr gibt", verwaist
             )
 
-    def _bestand(self) -> dict[str, Any]:
+    def _bestand(self) -> dict[str, Any] | None:
         """Die Meldungen, die gerade in der Seitenleiste stehen.
 
         Home Assistant veroeffentlicht dafuer keine Funktion; die Komponente
         exportiert aber die intern genutzte. Sie wird deshalb nachgesehen
         statt fest aufgerufen: faellt sie eines Tages weg, fehlt nur der
         Altbestand, und die Uebernahme laufender Meldungen arbeitet weiter.
+
+        ``None`` heisst: nicht lesbar. Das ist etwas anderes als eine leere
+        Glocke, und der Abgleich darf es nicht so behandeln.
         """
         leser = getattr(pn, "_async_get_or_create_notifications", None)
         if leser is None:
@@ -185,13 +193,13 @@ class HaSystemNotifications:
                 "Home Assistant bietet keinen Zugriff auf die bestehenden "
                 "Benachrichtigungen; es werden nur neue uebernommen"
             )
-            return {}
+            return None
 
         try:
             return dict(leser(self._hass))
         except Exception:
             _LOGGER.exception("Bestehende Systemnachrichten konnten nicht gelesen werden")
-            return {}
+            return None
 
 
 def kurzfassung(message: Any) -> str:

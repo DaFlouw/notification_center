@@ -475,3 +475,42 @@ async def test_texthelfer_bekommt_keine_auswahl(hass: HomeAssistant, runtime) ->
     await hass.async_block_till_done()
 
     assert runtime.discovery.available_states("input_text.notiz") == []
+
+
+# -- Code-Review: erst sortieren, dann kuerzen --------------------------------
+
+
+async def test_ueberwachte_stehen_auch_bei_knappem_limit_oben(hass: HomeAssistant, runtime) -> None:
+    """Vorher wurde gekuerzt und dann sortiert: Ueberwachte jenseits des Limits fehlten."""
+    for nummer in range(12):
+        hass.states.async_set(f"sensor.aaa_{nummer:02}", "1", {"friendly_name": f"A {nummer:02}"})
+    await hass.async_block_till_done()
+    runtime.config.add_entity(WatchedEntity(entity_id=TEMPERATUR))
+
+    treffer = runtime.discovery.discover_entities(limit=3)
+
+    assert treffer[0]["entity_id"] == TEMPERATUR
+
+
+async def test_weitere_laden_verlaengert_die_liste_ohne_umzusortieren(
+    hass: HomeAssistant, runtime
+) -> None:
+    for nummer in range(12):
+        hass.states.async_set(f"sensor.zzz_{nummer:02}", "1", {"friendly_name": f"Z {nummer:02}"})
+    await hass.async_block_till_done()
+
+    kurz = [e["entity_id"] for e in runtime.discovery.discover_entities(limit=5)]
+    lang = [e["entity_id"] for e in runtime.discovery.discover_entities(limit=10)]
+
+    assert lang[:5] == kurz
+
+
+async def test_ein_durchlauf_liefert_dieselben_zahlen_wie_die_einzelabfragen(
+    hass: HomeAssistant, runtime
+) -> None:
+    runtime.config.add_entity(WatchedEntity(entity_id=TEMPERATUR))
+    treffer, typen, zaehler = runtime.discovery.discover(search="wz", domain="sensor", limit=50)
+
+    assert typen == runtime.discovery.domain_counts("wz")
+    assert zaehler == runtime.discovery.status_counts(domain="sensor", search="wz")
+    assert treffer == runtime.discovery.discover_entities(search="wz", domain="sensor", limit=50)

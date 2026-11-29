@@ -51,6 +51,29 @@ export const DISCOVERY_SCHRITT = 50;
 /** Der Pfad der Integration in den Einstellungen von Home Assistant. */
 const INTEGRATION_PFAD = "/config/integrations/integration/notification_center";
 
+/**
+ * Aktionen, die etwas veraendern und deshalb nicht doppelt laufen duerfen.
+ *
+ * Bewusst nicht alle: ein zweiter Klick auf "Vorschlaege ansehen" einer
+ * anderen Entity, waehrend die erste noch laedt, soll nicht verpuffen.
+ */
+const EINMALIG = new Set([
+  "save-rule",
+  "delete-rule",
+  "add-entity",
+  "remove-entity",
+  "replace-entity",
+  "accept-suggestion",
+  "apply-import",
+  "export-rules",
+  "deactivate-event",
+  "reactivate-event",
+  "delete-event",
+  "clear-history",
+  "start-setup",
+  "skip-setup",
+]);
+
 /** Unter diesem Schluessel merkt sich der Browser die Ansicht der Regeln. */
 const ANSICHT_SCHLUESSEL = "notification-center.regelansicht";
 
@@ -111,6 +134,14 @@ function transferText(fehler) {
   return fehler?.message || String(fehler);
 }
 
+/** Zustaende aus einem Textfeld: durch Komma getrennt, ohne Leeres. */
+function kommaListe(text) {
+  return text
+    .split(",")
+    .map((wert) => wert.trim())
+    .filter(Boolean);
+}
+
 function merkeAnsicht(ansicht) {
   try {
     localStorage.setItem(
@@ -167,6 +198,9 @@ class NotificationCenterPanel extends HTMLElement {
   #setupErledigt = true;
   #backendZuAlt = false;
   #fehler = null;
+
+  /** Fortlaufende Nummer der letzten Anfrage je Liste, gegen veraltete Antworten. */
+  #anfragen = { history: 0, discovery: 0 };
 
   /**
    * Ein Import in der Vorschau: Dateiname, Inhalt und der Plan des Backends.
@@ -268,6 +302,7 @@ class NotificationCenterPanel extends HTMLElement {
   }
 
   async #ladeHistorie({ anhaengen = false } = {}) {
+    const nummer = ++this.#anfragen.history;
     this.#history.loading = true;
     this.#render();
 
@@ -277,6 +312,8 @@ class NotificationCenterPanel extends HTMLElement {
         this.#hass,
         buildQuery(this.#history.filter, offset)
       );
+      // Eine spaetere Anfrage ist schon unterwegs: diese Antwort gilt nicht mehr.
+      if (nummer !== this.#anfragen.history) return;
 
       this.#history.events = anhaengen
         ? [...this.#history.events, ...antwort.events]
@@ -286,14 +323,17 @@ class NotificationCenterPanel extends HTMLElement {
       this.#history.areas = this.#bereiche();
       this.#fehler = null;
     } catch (fehler) {
-      this.#fehler = fehler.message || String(fehler);
+      if (nummer === this.#anfragen.history) this.#fehler = fehler.message || String(fehler);
     } finally {
-      this.#history.loading = false;
-      this.#render();
+      if (nummer === this.#anfragen.history) {
+        this.#history.loading = false;
+        this.#render();
+      }
     }
   }
 
   async #ladeDiscovery() {
+    const nummer = ++this.#anfragen.discovery;
     this.#discovery.loading = true;
     this.#render();
 
@@ -304,6 +344,9 @@ class NotificationCenterPanel extends HTMLElement {
         status: this.#discovery.status,
         limit: this.#discovery.limit,
       });
+      // Wer "fen" und dann "fenster" tippt, will die Treffer fuer "fenster",
+      // auch wenn die Antwort auf "fen" spaeter ankommt.
+      if (nummer !== this.#anfragen.discovery) return;
       this.#discovery.entities = antwort.entities;
       this.#discovery.domainCounts = antwort.domain_counts || {};
       // Platz und Breite der Typ-Pillen bleiben stehen, auch wenn sich die
@@ -317,10 +360,12 @@ class NotificationCenterPanel extends HTMLElement {
       this.#discovery.statusCounts = antwort.status_counts || {};
       this.#fehler = null;
     } catch (fehler) {
-      this.#fehler = fehler.message || String(fehler);
+      if (nummer === this.#anfragen.discovery) this.#fehler = fehler.message || String(fehler);
     } finally {
-      this.#discovery.loading = false;
-      this.#render();
+      if (nummer === this.#anfragen.discovery) {
+        this.#discovery.loading = false;
+        this.#render();
+      }
     }
   }
 
@@ -437,12 +482,6 @@ class NotificationCenterPanel extends HTMLElement {
     }
     if (feld.dataset.filter) {
       this.#filterGeaendert(feld.dataset.filter, feld.value);
-      return;
-    }
-    if (feld.dataset.discovery === "domain") {
-      this.#discovery.domain = feld.value;
-      this.#discovery.limit = DISCOVERY_SCHRITT;
-      this.#ladeDiscovery();
     }
   };
 
@@ -500,10 +539,9 @@ class NotificationCenterPanel extends HTMLElement {
     const entwurf = this.#rules.entwurf;
     if (!entwurf) return;
 
-    if (feld === "kind") entwurf.kind = element.value;
-    else if (feld === "logic") entwurf.logic = element.value;
-    else if (feld === "type") entwurf.type = element.value;
-    else if (feld === "operator") entwurf.operator = element.value;
+    // Art, Verknuepfung und Typ setzen Schaltflaechen (set-kind, set-logic,
+    // set-type); hier kommen nur noch Eingabefelder an.
+    if (feld === "operator") entwurf.operator = element.value;
     else if (feld === "threshold") entwurf.threshold = element.value;
     else if (feld === "release") entwurf.release_threshold = element.value;
     else if (feld === "message") entwurf.message_template = element.value;
@@ -515,12 +553,7 @@ class NotificationCenterPanel extends HTMLElement {
         ? { kind: "attribute", attribute: element.value }
         : { kind: "state", attribute: null };
     } else if (feld === "states") {
-      entwurf.states = element.multiple
-        ? Array.from(element.selectedOptions).map((option) => option.value)
-        : element.value
-            .split(",")
-            .map((wert) => wert.trim())
-            .filter(Boolean);
+      entwurf.states = kommaListe(element.value);
     }
 
     if (neuZeichnen) this.#render();
@@ -537,8 +570,7 @@ class NotificationCenterPanel extends HTMLElement {
     const bedingung = this.#rules.entwurf?.extra_conditions?.[index];
     if (!bedingung) return;
 
-    if (feld === "kind") bedingung.kind = element.value;
-    else if (feld === "operator") bedingung.operator = element.value;
+    if (feld === "operator") bedingung.operator = element.value;
     else if (feld === "threshold") bedingung.threshold = element.value;
     else if (feld === "negate") bedingung.negate = element.checked;
     else if (feld === "source") {
@@ -546,12 +578,7 @@ class NotificationCenterPanel extends HTMLElement {
         ? { kind: "attribute", attribute: element.value }
         : { kind: "state", attribute: null };
     } else if (feld === "states") {
-      bedingung.states = element.multiple
-        ? Array.from(element.selectedOptions).map((option) => option.value)
-        : element.value
-            .split(",")
-            .map((wert) => wert.trim())
-            .filter(Boolean);
+      bedingung.states = kommaListe(element.value);
     } else if (feld === "entity") {
       const kennung = element.value.trim();
       if (kennung !== bedingung.entity_id) {
@@ -623,405 +650,416 @@ class NotificationCenterPanel extends HTMLElement {
       .sort((a, b) => a.name.localeCompare(b.name));
   }
 
+  /**
+   * Fuehrt eine Aktion aus einem ``data-action`` aus.
+   *
+   * Was etwas veraendert, laeuft nicht zweimal gleichzeitig: ein Doppelklick
+   * auf "Speichern" legte eine neue Regel doppelt an, weil sie beim zweiten
+   * Klick noch keine Kennung hatte.
+   */
   async #aktion(aktion, daten) {
+    const handler = this.#aktionen[aktion];
+    if (!handler) return;
+
+    const gesperrt = EINMALIG.has(aktion);
+    if (gesperrt) {
+      if (this.#laufend.has(aktion)) return;
+      this.#laufend.add(aktion);
+    }
     try {
-      if (aktion === "filter-dashboard") {
-        // Ein zweiter Klick auf dieselbe Kachel hebt den Filter wieder auf.
-        this.#dashboardFilter = this.#dashboardFilter === daten.type ? null : daten.type;
-        this.#render();
-        return;
-      }
-
-      if (aktion === "show-today") {
-        this.#history.filter.zeitraum = "heute";
-        this.#seite = "history";
-        await this.#ladeHistorie();
-        return;
-      }
-
-      if (aktion === "set-period") {
-        this.#history.filter.zeitraum = daten.value;
-        await this.#ladeHistorie();
-        return;
-      }
-
-      if (aktion === "set-rule-filter") {
-        this.#regelAnsicht.filter = daten.value;
-        this.#render();
-        return;
-      }
-
-      if (aktion === "set-rule-group" || aktion === "set-rule-density") {
-        const feld = aktion === "set-rule-group" ? "group" : "density";
-        this.#regelAnsicht[feld] = daten.value;
-        merkeAnsicht(this.#regelAnsicht);
-        this.#render();
-        return;
-      }
-
-      if (aktion === "toggle-rule-section") {
-        const offen = this.shadowRoot
-          .querySelector(`[data-action="toggle-rule-section"][data-key="${CSS.escape(daten.key)}"]`)
-          ?.getAttribute("aria-expanded");
-        this.#regelAnsicht.collapsed = {
-          ...this.#regelAnsicht.collapsed,
-          [daten.key]: offen === "true",
-        };
-        merkeAnsicht(this.#regelAnsicht);
-        this.#render();
-        return;
-      }
-
-      if (aktion === "show-all-room") {
-        // Nicht gemerkt: beim naechsten Oeffnen der Seite ist der Raum
-        // wieder kurz. Aufgeklappt wird fuer einen Blick, nicht fuer immer.
-        this.#regelAnsicht.expandedRooms = [...this.#regelAnsicht.expandedRooms, daten.key];
-        this.#render();
-        return;
-      }
-
-      if (aktion === "collapse-all-rules") {
-        // Eine Vorgabe fuer alle; einzelne Abschnitte lassen sich danach
-        // wieder gezielt oeffnen oder schliessen.
-        this.#regelAnsicht.collapsed = { "*": daten.value === "close" };
-        merkeAnsicht(this.#regelAnsicht);
-        this.#render();
-        return;
-      }
-
-      if (aktion === "set-discovery-status") {
-        this.#discovery.status = daten.value;
-        this.#discovery.limit = DISCOVERY_SCHRITT;
-        await this.#ladeDiscovery();
-        return;
-      }
-
-      if (aktion === "set-domain") {
-        this.#discovery.domain = daten.domain || "";
-        this.#discovery.limit = DISCOVERY_SCHRITT;
-        await this.#ladeDiscovery();
-        return;
-      }
-
-      if (aktion === "toggle-domains") {
-        this.#discovery.allDomains = !this.#discovery.allDomains;
-        this.#render();
-        return;
-      }
-
-      if (aktion === "discovery-more") {
-        // Das Backend laesst hoechstens 500 Treffer zu; darueber hilft nur
-        // noch eingrenzen.
-        this.#discovery.limit = Math.min(this.#discovery.limit + DISCOVERY_SCHRITT, 500);
-        await this.#ladeDiscovery();
-        return;
-      }
-
-      if (aktion === "open-integration") {
-        // Navigation innerhalb von Home Assistant, ohne die Seite neu zu
-        // laden: Adresse setzen und dem Frontend Bescheid geben.
-        history.pushState(null, "", INTEGRATION_PFAD);
-        window.dispatchEvent(new CustomEvent("location-changed"));
-        return;
-      }
-
-      // -- Regel-Editor: Schalter statt Auswahlfelder ----------------------
-
-      if (aktion === "set-kind" || aktion === "toggle-state") {
-        const ziel = this.#editorZiel(daten.index);
-        if (!ziel) return;
-        if (aktion === "set-kind") {
-          ziel.kind = daten.value;
-        } else {
-          const werte = new Set(ziel.states || []);
-          if (werte.has(daten.value)) werte.delete(daten.value);
-          else werte.add(daten.value);
-          ziel.states = [...werte];
-        }
-        this.#render();
-        return;
-      }
-
-      if (aktion === "set-logic" || aktion === "set-type" || aktion === "set-duration") {
-        const entwurf = this.#rules.entwurf;
-        if (!entwurf) return;
-        if (aktion === "set-logic") entwurf.logic = daten.value;
-        else if (aktion === "set-type") entwurf.type = daten.value;
-        else entwurf.duration_seconds = Number(daten.value) > 0 ? Number(daten.value) * 60 : null;
-        this.#render();
-        return;
-      }
-
-      if (aktion === "insert-placeholder") {
-        const entwurf = this.#rules.entwurf;
-        if (!entwurf) return;
-        const bisher = entwurf.message_template || "";
-        entwurf.message_template = `${bisher}${bisher && !bisher.endsWith(" ") ? " " : ""}${daten.value}`;
-        this.#render();
-        return;
-      }
-
-      if (aktion === "show-rules") {
-        await this.#ladeRegeln(daten.entity, daten.name);
-        return;
-      }
-
-      if (aktion === "new-rule") {
-        this.#rules.importHinweis = false;
-        this.#rules.importAuswahl = null;
-        this.#rules.entwurf = leereRegel(
-          this.#rules.entityId,
-          istMesswert(this.#hass?.states?.[this.#rules.entityId])
-        );
-        this.#render();
-        return;
-      }
-
-      if (aktion === "edit-rule") {
-        // Aus der Uebersicht heraus sind die Regeln der Entity noch nicht
-        // geladen; ohne das faende der Editor nichts zu bearbeiten.
-        if (daten.entity && this.#rules.entityId !== daten.entity) {
-          await this.#ladeRegeln(daten.entity, daten.name);
-        }
-        const regel = this.#rules.rules.find((eintrag) => eintrag.rule_id === daten.rule);
-        this.#rules.importHinweis = false;
-        this.#rules.importAuswahl = null;
-        if (regel) {
-          // Eigene Kopien der Teilbedingungen: sonst veraendert das Formular
-          // die geladene Regel mit, und ein Abbruch waere keiner.
-          this.#rules.entwurf = {
-            ...regel,
-            extra_conditions: (regel.extra_conditions || []).map((bedingung) =>
-              ohneVerneinung({ ...bedingung, entity_id: bedingung.entity_id || "" })
-            ),
-          };
-          this.#seite = "rule-editor";
-          this.#render();
-          await this.#ladeAlleBedingungsOptionen(this.#rules.entwurf);
-          this.#render();
-        }
-        return;
-      }
-
-      if (aktion === "add-condition") {
-        const entwurf = this.#rules.entwurf;
-        if (!entwurf) return;
-        entwurf.extra_conditions = [...(entwurf.extra_conditions || []), leereBedingung()];
-        this.#render();
-        return;
-      }
-
-      if (aktion === "remove-condition") {
-        const entwurf = this.#rules.entwurf;
-        if (!entwurf) return;
-        const index = Number(daten.index);
-        entwurf.extra_conditions = (entwurf.extra_conditions || []).filter(
-          (_eintrag, stelle) => stelle !== index
-        );
-        this.#render();
-        return;
-      }
-
-      if (aktion === "cancel-rule") {
-        this.#rules.entwurf = null;
-        this.#rules.importHinweis = false;
-        this.#rules.importAuswahl = null;
-        this.#render();
-        return;
-      }
-
-      // -- Export und Import ----------------------------------------------
-
-      if (aktion === "export-rules") {
-        const konfiguration = await api.getConfig(this.#hass);
-        this.#herunterladen(
-          exportDokument(konfiguration, { version: MODULE_VERSION }),
-          dateiname()
-        );
-        return;
-      }
-
-      if (aktion === "export-rule") {
-        // Was im Editor steht, auch wenn es noch nicht gespeichert ist.
-        this.#herunterladen(
-          exportDokument({ rules: [entwurfZuRegel(this.#rules.entwurf)] }, { version: MODULE_VERSION }),
-          dateiname(this.#rules.entityId)
-        );
-        return;
-      }
-
-      if (aktion === "pick-import") {
-        this.shadowRoot.querySelector(`input[data-import="${daten.target}"]`)?.click();
-        return;
-      }
-
-      if (aktion === "choose-import-rule") {
-        const kandidat = this.#rules.importAuswahl?.[Number(daten.index)];
-        if (kandidat) await this.#ladeInEditor(kandidat);
-        return;
-      }
-
-      if (aktion === "cancel-import-choice") {
-        this.#rules.importAuswahl = null;
-        this.#render();
-        return;
-      }
-
-      if (aktion === "cancel-import") {
-        this.#import = null;
-        this.#seite = "rules";
-        await this.#ladeRegeluebersicht();
-        return;
-      }
-
-      if (aktion === "apply-import") {
-        const antwort = await api.importRules(this.#hass, this.#import.dokument, false);
-        this.#import = null;
-        this.#seite = "rules";
-        await this.#ladeRegeluebersicht();
-        this.#ruleOverview.notice = antwort.adopt?.length
-          ? t("transfer.doneAdopted", { count: antwort.rule_count, entities: antwort.adopt.length })
-          : t("transfer.done", { count: antwort.rule_count });
-        this.#render();
-        return;
-      }
-
-      if (aktion === "save-rule") {
-        await api.saveRule(this.#hass, entwurfZuRegel(this.#rules.entwurf));
-        await this.#ladeRegeln(this.#rules.entityId);
-        return;
-      }
-
-      if (aktion === "back-to-rules") {
-        // Auch aus dem Editor heraus: ein offener Entwurf ist damit verworfen.
-        this.#rules.entwurf = null;
-        await this.#ladeRegeluebersicht();
-        this.#seite = "rules";
-        this.#render();
-        return;
-      }
-
-      if (aktion === "delete-rule") {
-        if (!confirm(t("panel.confirmDeleteRule"))) return;
-        await api.deleteRule(this.#hass, daten.rule);
-        if (this.#seite === "rules") await this.#ladeRegeluebersicht();
-        else await this.#ladeRegeln(this.#rules.entityId);
-        return;
-      }
-
-      if (aktion === "replace-entity") {
-        // Die aktuelle Kennung steht im Text und als Vorgabe im Feld: beim
-        // Geraetetausch unterscheidet sich die neue oft nur in einem Wort,
-        // und aus dem Kopf getippt trifft man sie selten.
-        const neu = prompt(t("panel.replacePrompt", { entity: daten.entity }), daten.entity);
-        if (!neu) return;
-        const kennung = neu.trim();
-        if (!kennung || kennung === daten.entity) return;
-        await api.replaceEntity(this.#hass, daten.entity, kennung);
-        await this.#ladeRegeln(kennung);
-        return;
-      }
-
-      if (aktion === "start-setup" || aktion === "skip-setup") {
-        await api.setSettings(this.#hass, { setup_completed: true });
-        this.#setupErledigt = true;
-        this.#seite = aktion === "start-setup" ? "discovery" : "dashboard";
-        if (this.#seite === "discovery") await this.#ladeDiscovery();
-        else this.#render();
-        return;
-      }
-
-      if (aktion === "load-more") {
-        await this.#ladeHistorie({ anhaengen: true });
-        return;
-      }
-
-      if (aktion === "deactivate-event") {
-        await api.deactivateEvent(this.#hass, daten.event);
-        // Das Abonnement meldet die neue Lage von selbst; die Historie wird
-        // nur neu geholt, wenn sie gerade zu sehen ist.
-        if (this.#seite === "history") await this.#ladeHistorie();
-        return;
-      }
-
-      if (aktion === "reactivate-event") {
-        await api.reactivateEvent(this.#hass, daten.event);
-        if (this.#seite === "history") await this.#ladeHistorie();
-        return;
-      }
-
-      if (aktion === "delete-event") {
-        // Geloescht ist geloescht: auch ein einzelner Eintrag kommt nicht
-        // wieder. Bisher fragte nur "Alle loeschen" nach.
-        if (!confirm(t("panel.confirmDeleteEvent"))) return;
-        await api.deleteEvent(this.#hass, daten.event);
-        await this.#ladeHistorie();
-        return;
-      }
-
-      if (aktion === "clear-history") {
-        // Ausdrueckliche Bestaetigung (Spezifikation 39).
-        if (!confirm(t("panel.confirmClearHistory"))) return;
-        await api.clearHistory(this.#hass);
-        await this.#ladeHistorie();
-        return;
-      }
-
-      if (aktion === "add-entity") {
-        await api.addEntities(this.#hass, [daten.entity]);
-        // Auch "Ohne Regel uebernehmen" am Vorschlag: gemeint ist "ohne
-        // *diese* Regel", nicht "ohne jede".
-        delete this.#discovery.suggestions[daten.entity];
-        // Gleich weiter in den Editor: eine uebernommene Entity ohne Regel
-        // meldet nichts. Frueher blieb man in der Liste stehen, die Zeile
-        // sprang um, und dass noch ein zweiter Schritt fehlt, sagte niemand.
-        // Wer hier abbricht, findet die Entity auf der Seite ihrer Regeln
-        // und in der Uebersicht unter "ohne Regel".
-        await this.#ladeRegeln(daten.entity, daten.name);
-        if (this.#seite === "rule-editor") {
-          this.#rules.entwurf = leereRegel(
-            daten.entity,
-            istMesswert(this.#hass?.states?.[daten.entity])
-          );
-          this.#render();
-        }
-        return;
-      }
-
-      if (aktion === "remove-entity") {
-        if (!confirm(t("panel.confirmRemoveEntity"))) return;
-        await api.removeEntity(this.#hass, daten.entity);
-        if (this.#seite === "rules" || this.#seite === "rule-editor") {
-          // Von der Seite ihrer Regeln aus entfernt: die Seite gibt es
-          // danach nicht mehr, also zurueck zur Uebersicht.
-          this.#seite = "rules";
-          await this.#ladeRegeluebersicht();
-          return;
-        }
-        await this.#ladeDiscovery();
-        return;
-      }
-
-      if (aktion === "show-suggestions") {
-        // Derselbe Knopf klappt wieder ein.
-        if (this.#discovery.suggestions[daten.entity]) {
-          delete this.#discovery.suggestions[daten.entity];
-          this.#render();
-          return;
-        }
-        const antwort = await api.getSuggestions(this.#hass, daten.entity);
-        this.#discovery.suggestions[daten.entity] = antwort.suggestions;
-        this.#render();
-        return;
-      }
-
-      if (aktion === "accept-suggestion") {
-        await this.#uebernehmeVorschlag(daten.entity, daten.suggestion);
-      }
+      await handler(daten, aktion);
     } catch (fehler) {
       this.#fehler = fehler.message || String(fehler);
       this.#render();
+    } finally {
+      if (gesperrt) this.#laufend.delete(aktion);
     }
+  }
+
+  /** Aktionen, die gerade laufen; siehe ``EINMALIG``. */
+  #laufend = new Set();
+
+  /**
+   * Je Aktion ein Handler, nach Bereich geordnet.
+   *
+   * Frueher eine einzige if-Kette ueber rund 400 Zeilen. Als Tabelle steht
+   * jede Aktion fuer sich, und eine neue verlaengert keine Kette.
+   */
+  #aktionen = {
+    "filter-dashboard": (daten) => {
+      // Ein zweiter Klick auf dieselbe Kachel hebt den Filter wieder auf.
+      this.#dashboardFilter = this.#dashboardFilter === daten.type ? null : daten.type;
+      this.#render();
+    },
+
+    "show-today": async () => {
+      this.#history.filter.zeitraum = "heute";
+      this.#seite = "history";
+      await this.#ladeHistorie();
+    },
+
+    "set-period": async (daten) => {
+      this.#history.filter.zeitraum = daten.value;
+      await this.#ladeHistorie();
+    },
+
+    "set-rule-filter": (daten) => {
+      this.#regelAnsicht.filter = daten.value;
+      this.#render();
+    },
+
+    "set-rule-group": (daten) => this.#regelAnsichtSetzen("group", daten.value),
+    "set-rule-density": (daten) => this.#regelAnsichtSetzen("density", daten.value),
+
+    "toggle-rule-section": (daten) => {
+      const offen = this.shadowRoot
+        .querySelector(`[data-action="toggle-rule-section"][data-key="${CSS.escape(daten.key)}"]`)
+        ?.getAttribute("aria-expanded");
+      this.#regelAnsicht.collapsed = {
+        ...this.#regelAnsicht.collapsed,
+        [daten.key]: offen === "true",
+      };
+      merkeAnsicht(this.#regelAnsicht);
+      this.#render();
+    },
+
+    "show-all-room": (daten) => {
+      // Nicht gemerkt: beim naechsten Oeffnen der Seite ist der Raum
+      // wieder kurz. Aufgeklappt wird fuer einen Blick, nicht fuer immer.
+      this.#regelAnsicht.expandedRooms = [...this.#regelAnsicht.expandedRooms, daten.key];
+      this.#render();
+    },
+
+    "collapse-all-rules": (daten) => {
+      // Eine Vorgabe fuer alle; einzelne Abschnitte lassen sich danach
+      // wieder gezielt oeffnen oder schliessen.
+      this.#regelAnsicht.collapsed = { "*": daten.value === "close" };
+      merkeAnsicht(this.#regelAnsicht);
+      this.#render();
+    },
+
+    "set-discovery-status": async (daten) => {
+      this.#discovery.status = daten.value;
+      this.#discovery.limit = DISCOVERY_SCHRITT;
+      await this.#ladeDiscovery();
+    },
+
+    "set-domain": async (daten) => {
+      this.#discovery.domain = daten.domain || "";
+      this.#discovery.limit = DISCOVERY_SCHRITT;
+      await this.#ladeDiscovery();
+    },
+
+    "toggle-domains": () => {
+      this.#discovery.allDomains = !this.#discovery.allDomains;
+      this.#render();
+    },
+
+    "discovery-more": async () => {
+      // Das Backend laesst hoechstens 500 Treffer zu; darueber hilft nur
+      // noch eingrenzen.
+      this.#discovery.limit = Math.min(this.#discovery.limit + DISCOVERY_SCHRITT, 500);
+      await this.#ladeDiscovery();
+    },
+
+    "open-integration": () => {
+      // Navigation innerhalb von Home Assistant, ohne die Seite neu zu
+      // laden: Adresse setzen und dem Frontend Bescheid geben.
+      history.pushState(null, "", INTEGRATION_PFAD);
+      window.dispatchEvent(new CustomEvent("location-changed"));
+    },
+
+    // -- Regel-Editor: Schalter statt Auswahlfelder ----------------------
+    "set-kind": (daten) => {
+      const ziel = this.#editorZiel(daten.index);
+      if (!ziel) return;
+      ziel.kind = daten.value;
+      this.#render();
+    },
+
+    "toggle-state": (daten) => {
+      const ziel = this.#editorZiel(daten.index);
+      if (!ziel) return;
+      const werte = new Set(ziel.states || []);
+      if (werte.has(daten.value)) werte.delete(daten.value);
+      else werte.add(daten.value);
+      ziel.states = [...werte];
+      this.#render();
+    },
+
+    "set-logic": (daten) => this.#entwurfSetzen({ logic: daten.value }),
+    "set-type": (daten) => this.#entwurfSetzen({ type: daten.value }),
+    "set-duration": (daten) => {
+      const minuten = Number(daten.value);
+      this.#entwurfSetzen({ duration_seconds: minuten > 0 ? minuten * 60 : null });
+    },
+
+    "insert-placeholder": (daten) => {
+      const entwurf = this.#rules.entwurf;
+      if (!entwurf) return;
+      const bisher = entwurf.message_template || "";
+      entwurf.message_template = `${bisher}${bisher && !bisher.endsWith(" ") ? " " : ""}${daten.value}`;
+      this.#render();
+    },
+
+    "show-rules": async (daten) => {
+      await this.#ladeRegeln(daten.entity, daten.name);
+    },
+
+    "new-rule": () => {
+      this.#rules.importHinweis = false;
+      this.#rules.importAuswahl = null;
+      this.#rules.entwurf = leereRegel(
+        this.#rules.entityId,
+        istMesswert(this.#hass?.states?.[this.#rules.entityId])
+      );
+      this.#render();
+    },
+
+    "edit-rule": async (daten) => {
+      // Aus der Uebersicht heraus sind die Regeln der Entity noch nicht
+      // geladen; ohne das faende der Editor nichts zu bearbeiten.
+      if (daten.entity && this.#rules.entityId !== daten.entity) {
+        await this.#ladeRegeln(daten.entity, daten.name);
+      }
+      const regel = this.#rules.rules.find((eintrag) => eintrag.rule_id === daten.rule);
+      this.#rules.importHinweis = false;
+      this.#rules.importAuswahl = null;
+      if (regel) {
+        // Eigene Kopien der Teilbedingungen: sonst veraendert das Formular
+        // die geladene Regel mit, und ein Abbruch waere keiner.
+        this.#rules.entwurf = {
+          ...regel,
+          extra_conditions: (regel.extra_conditions || []).map((bedingung) =>
+            ohneVerneinung({ ...bedingung, entity_id: bedingung.entity_id || "" })
+          ),
+        };
+        this.#seite = "rule-editor";
+        this.#render();
+        await this.#ladeAlleBedingungsOptionen(this.#rules.entwurf);
+        this.#render();
+      }
+    },
+
+    "add-condition": () => {
+      const entwurf = this.#rules.entwurf;
+      if (!entwurf) return;
+      entwurf.extra_conditions = [...(entwurf.extra_conditions || []), leereBedingung()];
+      this.#render();
+    },
+
+    "remove-condition": (daten) => {
+      const entwurf = this.#rules.entwurf;
+      if (!entwurf) return;
+      const index = Number(daten.index);
+      entwurf.extra_conditions = (entwurf.extra_conditions || []).filter(
+        (_eintrag, stelle) => stelle !== index
+      );
+      this.#render();
+    },
+
+    "cancel-rule": () => {
+      this.#rules.entwurf = null;
+      this.#rules.importHinweis = false;
+      this.#rules.importAuswahl = null;
+      this.#render();
+    },
+
+    // -- Export und Import ----------------------------------------------
+    "export-rules": async () => {
+      const konfiguration = await api.getConfig(this.#hass);
+      this.#herunterladen(
+        exportDokument(konfiguration, { version: MODULE_VERSION }),
+        dateiname()
+      );
+    },
+
+    "export-rule": () => {
+      // Was im Editor steht, auch wenn es noch nicht gespeichert ist.
+      this.#herunterladen(
+        exportDokument({ rules: [entwurfZuRegel(this.#rules.entwurf)] }, { version: MODULE_VERSION }),
+        dateiname(this.#rules.entityId)
+      );
+    },
+
+    "pick-import": (daten) => {
+      this.shadowRoot.querySelector(`input[data-import="${daten.target}"]`)?.click();
+    },
+
+    "choose-import-rule": async (daten) => {
+      const kandidat = this.#rules.importAuswahl?.[Number(daten.index)];
+      if (kandidat) await this.#ladeInEditor(kandidat);
+    },
+
+    "cancel-import-choice": () => {
+      this.#rules.importAuswahl = null;
+      this.#render();
+    },
+
+    "cancel-import": async () => {
+      this.#import = null;
+      this.#seite = "rules";
+      await this.#ladeRegeluebersicht();
+    },
+
+    "apply-import": async () => {
+      const antwort = await api.importRules(this.#hass, this.#import.dokument, false);
+      this.#import = null;
+      this.#seite = "rules";
+      await this.#ladeRegeluebersicht();
+      this.#ruleOverview.notice = antwort.adopt?.length
+        ? t("transfer.doneAdopted", { count: antwort.rule_count, entities: antwort.adopt.length })
+        : t("transfer.done", { count: antwort.rule_count });
+      this.#render();
+    },
+
+    "save-rule": async () => {
+      await api.saveRule(this.#hass, entwurfZuRegel(this.#rules.entwurf));
+      await this.#ladeRegeln(this.#rules.entityId);
+    },
+
+    "back-to-rules": async () => {
+      // Auch aus dem Editor heraus: ein offener Entwurf ist damit verworfen.
+      this.#rules.entwurf = null;
+      await this.#ladeRegeluebersicht();
+      this.#seite = "rules";
+      this.#render();
+    },
+
+    "delete-rule": async (daten) => {
+      if (!confirm(t("panel.confirmDeleteRule"))) return;
+      await api.deleteRule(this.#hass, daten.rule);
+      if (this.#seite === "rules") await this.#ladeRegeluebersicht();
+      else await this.#ladeRegeln(this.#rules.entityId);
+    },
+
+    "replace-entity": async (daten) => {
+      // Die aktuelle Kennung steht im Text und als Vorgabe im Feld: beim
+      // Geraetetausch unterscheidet sich die neue oft nur in einem Wort,
+      // und aus dem Kopf getippt trifft man sie selten.
+      const neu = prompt(t("panel.replacePrompt", { entity: daten.entity }), daten.entity);
+      if (!neu) return;
+      const kennung = neu.trim();
+      if (!kennung || kennung === daten.entity) return;
+      await api.replaceEntity(this.#hass, daten.entity, kennung);
+      // Der Name der neuen Entity, nicht der zuletzt gezeigte der alten.
+      await this.#ladeRegeln(
+        kennung,
+        this.#hass?.states?.[kennung]?.attributes?.friendly_name || kennung
+      );
+    },
+
+    "start-setup": async () => {
+      await this.#einrichtungErledigt();
+      this.#seite = "discovery";
+      await this.#ladeDiscovery();
+    },
+
+    "skip-setup": async () => {
+      await this.#einrichtungErledigt();
+      this.#seite = "dashboard";
+      this.#render();
+    },
+
+    "load-more": async () => {
+      await this.#ladeHistorie({ anhaengen: true });
+    },
+
+    "deactivate-event": async (daten) => {
+      await api.deactivateEvent(this.#hass, daten.event);
+      // Das Abonnement meldet die neue Lage von selbst; die Historie wird
+      // nur neu geholt, wenn sie gerade zu sehen ist.
+      if (this.#seite === "history") await this.#ladeHistorie();
+    },
+
+    "reactivate-event": async (daten) => {
+      await api.reactivateEvent(this.#hass, daten.event);
+      if (this.#seite === "history") await this.#ladeHistorie();
+    },
+
+    "delete-event": async (daten) => {
+      // Geloescht ist geloescht: auch ein einzelner Eintrag kommt nicht
+      // wieder. Bisher fragte nur "Alle loeschen" nach.
+      if (!confirm(t("panel.confirmDeleteEvent"))) return;
+      await api.deleteEvent(this.#hass, daten.event);
+      await this.#ladeHistorie();
+    },
+
+    "clear-history": async () => {
+      // Ausdrueckliche Bestaetigung (Spezifikation 39).
+      if (!confirm(t("panel.confirmClearHistory"))) return;
+      await api.clearHistory(this.#hass);
+      await this.#ladeHistorie();
+    },
+
+    "add-entity": async (daten) => {
+      await api.addEntities(this.#hass, [daten.entity]);
+      // Auch "Ohne Regel uebernehmen" am Vorschlag: gemeint ist "ohne
+      // *diese* Regel", nicht "ohne jede".
+      delete this.#discovery.suggestions[daten.entity];
+      // Gleich weiter in den Editor: eine uebernommene Entity ohne Regel
+      // meldet nichts. Frueher blieb man in der Liste stehen, die Zeile
+      // sprang um, und dass noch ein zweiter Schritt fehlt, sagte niemand.
+      // Wer hier abbricht, findet die Entity auf der Seite ihrer Regeln
+      // und in der Uebersicht unter "ohne Regel".
+      await this.#ladeRegeln(daten.entity, daten.name);
+      if (this.#seite === "rule-editor") {
+        this.#rules.entwurf = leereRegel(
+          daten.entity,
+          istMesswert(this.#hass?.states?.[daten.entity])
+        );
+        this.#render();
+      }
+    },
+
+    "remove-entity": async (daten) => {
+      if (!confirm(t("panel.confirmRemoveEntity"))) return;
+      await api.removeEntity(this.#hass, daten.entity);
+      if (this.#seite === "rules" || this.#seite === "rule-editor") {
+        // Von der Seite ihrer Regeln aus entfernt: die Seite gibt es
+        // danach nicht mehr, also zurueck zur Uebersicht.
+        this.#seite = "rules";
+        await this.#ladeRegeluebersicht();
+        return;
+      }
+      await this.#ladeDiscovery();
+    },
+
+    "show-suggestions": async (daten) => {
+      // Derselbe Knopf klappt wieder ein.
+      if (this.#discovery.suggestions[daten.entity]) {
+        delete this.#discovery.suggestions[daten.entity];
+        this.#render();
+        return;
+      }
+      const antwort = await api.getSuggestions(this.#hass, daten.entity);
+      this.#discovery.suggestions[daten.entity] = antwort.suggestions;
+      this.#render();
+    },
+
+    "accept-suggestion": async (daten) => {
+      await this.#uebernehmeVorschlag(daten.entity, daten.suggestion);
+    },
+  };
+
+  /** Darstellung der Regeluebersicht umstellen und im Browser merken. */
+  #regelAnsichtSetzen(feld, wert) {
+    this.#regelAnsicht[feld] = wert;
+    merkeAnsicht(this.#regelAnsicht);
+    this.#render();
+  }
+
+  /** Einen Wert des offenen Entwurfs setzen, den eine Schaltflaeche waehlt. */
+  #entwurfSetzen(werte) {
+    if (!this.#rules.entwurf) return;
+    Object.assign(this.#rules.entwurf, werte);
+    this.#render();
+  }
+
+  /** Der Assistent erscheint nur einmal (Spezifikation 67). */
+  async #einrichtungErledigt() {
+    await api.setSettings(this.#hass, { setup_completed: true });
+    this.#setupErledigt = true;
   }
 
   /**
@@ -1078,10 +1116,14 @@ class NotificationCenterPanel extends HTMLElement {
   /** Laedt eine Regel aus einer Datei in den offenen Editor. */
   async #ladeInEditor(roh) {
     const entityId = this.#rules.entityId;
-    const regel = fuerEntity(roh, entityId, this.#rules.entwurf?.rule_id);
+    const offen = this.#rules.entwurf || {};
+    const regel = fuerEntity(roh, entityId, offen.rule_id);
     this.#rules.entwurf = {
       ...leereRegel(entityId),
       ...regel,
+      // Eine Stufe bleibt in ihrer Gruppe; ersetzt wird nur ihr Inhalt.
+      group_id: offen.group_id ?? null,
+      level: offen.level ?? null,
       extra_conditions: regel.extra_conditions.map(ohneVerneinung),
     };
     this.#rules.importAuswahl = null;

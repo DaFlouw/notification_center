@@ -113,6 +113,19 @@ class RuleEngine:
         Dazu gehoeren auch Entities, die nur in einer Teilbedingung vorkommen
         und selbst nicht uebernommen sind.
         """
+        # Zuerst aufraeumen, was zu keiner Regel und Gruppe mehr gehoert --
+        # auch wenn die Menge der Entities gleich bleibt: wer eine von zwei
+        # Regeln einer Entity loescht, aendert sie nicht.
+        for key in list(self._timers):
+            if key not in self._config.rules and key not in self._config.groups:
+                self._cancel_timer(key)
+        for rule_id in list(self._rule_states):
+            if rule_id not in self._config.rules:
+                del self._rule_states[rule_id]
+        for group_id in list(self._group_states):
+            if group_id not in self._config.groups:
+                del self._group_states[group_id]
+
         gewuenscht = self._config.tracked_entity_ids
         if gewuenscht == self._tracked:
             return
@@ -128,11 +141,6 @@ class RuleEngine:
 
         self._tracked = gewuenscht
         _LOGGER.debug("Ueberwache %s Entities", len(gewuenscht))
-
-        # Timer verwaister Regeln aufraeumen.
-        for key in list(self._timers):
-            if key not in self._config.rules and key not in self._config.groups:
-                self._cancel_timer(key)
 
     @callback
     def async_adopt_active(self, active_rules: Mapping[str, datetime]) -> None:

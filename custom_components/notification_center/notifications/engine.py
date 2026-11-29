@@ -33,6 +33,7 @@ from .lifecycle import (
     ActiveNotifications,
     Counts,
     automation_notification_key,
+    key_for,
     rule_key,
     system_notification_key,
 )
@@ -132,6 +133,19 @@ class NotificationEngine:
         heute = await self._store.async_count_since(tagesbeginn)
 
         self._active.restore(aktive, day_start=tagesbeginn, events_today=heute)
+
+        # Fristen wieder aufnehmen. Was waehrend des Neustarts abgelaufen ist,
+        # endet jetzt -- mit dem Zeitpunkt, an dem es haette enden sollen.
+        jetzt = dt_util.utcnow()
+        for ereignis in aktive:
+            if ereignis.expires_at is None:
+                continue
+            key = key_for(ereignis)
+            if ereignis.expires_at <= jetzt:
+                await self.async_close_key(key, CloseReason.EXPIRED, now=ereignis.expires_at)
+            else:
+                self._starte_ablauf(key, ereignis.expires_at)
+
         _LOGGER.debug(
             "Wiederhergestellt: %s aktive Notifications, %s Ereignisse heute",
             len(aktive),
@@ -309,10 +323,10 @@ class NotificationEngine:
             bestehend.message = message
             bestehend.title = title
             bestehend.entity_id = entity_id
+            self._schedule_expiry(key, bestehend, duration)
             self._active.put(bestehend)
             await self._store.async_update(bestehend)
             self._fire(bestehend, "updated")
-            self._schedule_expiry(key, bestehend.start_time, duration)
             self._notify_change()
             return bestehend.event_id
 
@@ -326,10 +340,10 @@ class NotificationEngine:
             owner=owner,
             notification_id=notification_id,
         )
+        self._schedule_expiry(key, ereignis, duration)
         self._active.put(ereignis)
         await self._store.async_add(ereignis)
         self._fire(ereignis, "started")
-        self._schedule_expiry(key, ereignis.start_time, duration)
         self._notify_change()
         await self._async_maybe_cleanup()
         return ereignis.event_id
@@ -534,13 +548,22 @@ class NotificationEngine:
     # -- Ablaufende Notifications (Spezifikation 29) ---------------------
 
     @callback
-    def _schedule_expiry(self, key: str, start_time: datetime, duration: timedelta | None) -> None:
-        """Setzt oder loescht den Ablauftimer einer Automations-Notification."""
-        self._cancel_expiry(key)
-        if duration is None:
-            return
+    def _schedule_expiry(
+        self, key: str, ereignis: NotificationEvent, duration: timedelta | None
+    ) -> None:
+        """Setzt oder loescht die Frist einer Automations-Notification.
 
-        ablauf = start_time + duration
+        Die Frist steht am Ereignis und wird mit ihm gespeichert; der Timer
+        ist nur ihr Abbild im Speicher.
+        """
+        self._cancel_expiry(key)
+        ereignis.expires_at = ereignis.start_time + duration if duration is not None else None
+        if ereignis.expires_at is not None:
+            self._starte_ablauf(key, ereignis.expires_at)
+
+    def _starte_ablauf(self, key: str, ablauf: datetime) -> None:
+        """Beendet die Notification zum gegebenen Zeitpunkt."""
+        self._cancel_expiry(key)
 
         @callback
         def _abgelaufen(_now: datetime) -> None:

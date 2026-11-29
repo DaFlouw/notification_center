@@ -371,3 +371,55 @@ def test_einstellung_der_systemnachrichten_ueberdauert_das_speichern() -> None:
 def test_alte_konfiguration_kennt_die_einstellung_noch_nicht() -> None:
     wieder = Settings.from_dict({"retention_days": 90, "max_events": 5000})
     assert wieder.ha_system_notifications is False
+
+
+# -- Stufen einer Gruppe speichern (Code-Review) -----------------------------
+
+
+def _zwei_stufen(document: ConfigDocument) -> None:
+    document.add_group(
+        RuleGroup(
+            group_id="group_1",
+            entity_id="sensor.temperatur_wz",
+            name="Temperatur",
+            rules=(
+                make_rule(rule_id="rule_1", threshold=25.0, group_id="group_1", level=1),
+                make_rule(rule_id="rule_2", threshold=30.0, group_id="group_1", level=2),
+            ),
+        )
+    )
+
+
+def test_eine_gespeicherte_stufe_aendert_auch_ihre_gruppe(document: ConfigDocument) -> None:
+    """Sonst wertete die Gruppe die alte Stufe weiter aus."""
+    _zwei_stufen(document)
+
+    document.add_rule(make_rule(rule_id="rule_1", threshold=26.0, group_id="group_1", level=1))
+
+    stufe = document.groups["group_1"].rule_for_level(1)
+    assert stufe is not None
+    assert stufe.threshold == 26.0
+    assert document.rules["rule_1"] is stufe
+
+
+def test_eine_stufe_ohne_gruppe_verlaesst_ihre_gruppe(document: ConfigDocument) -> None:
+    """Sonst liefe sie als Einzelregel *und* in der Gruppe."""
+    _zwei_stufen(document)
+
+    document.add_rule(make_rule(rule_id="rule_1", threshold=25.0))
+
+    assert [r.rule_id for r in document.groups["group_1"].rules] == ["rule_2"]
+    assert document.rules["rule_1"].group_id is None
+
+
+def test_eine_stufe_die_die_reihenfolge_bricht_wird_abgewiesen(document: ConfigDocument) -> None:
+    _zwei_stufen(document)
+
+    with pytest.raises(ValueError, match="hoehere Stufe"):
+        document.add_rule(make_rule(rule_id="rule_1", threshold=35.0, group_id="group_1", level=1))
+    assert document.groups["group_1"].rule_for_level(1).threshold == 25.0
+
+
+def test_eine_stufe_einer_unbekannten_gruppe_wird_abgewiesen(document: ConfigDocument) -> None:
+    with pytest.raises(ConfigError, match="unbekannte Gruppe"):
+        document.add_rule(make_rule(rule_id="rule_9", group_id="group_x", level=1))

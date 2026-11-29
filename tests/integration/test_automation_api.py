@@ -388,3 +388,71 @@ async def test_automations_notification_ueberlebt_einen_neustart(
     # Nach dem Neustart bleibt sie ueber Owner und ID ansprechbar.
     await beenden(hass, owner="automation.keller", notification_id="leck")
     assert danach.notification_engine.counts.active == 0
+
+
+async def test_die_dauer_ueberlebt_einen_neustart(
+    hass: HomeAssistant, runtime, config_entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    """Code-Review: die Frist lebte nur als Timer und ging beim Neustart verloren."""
+    await erzeugen(
+        hass,
+        owner="automation.keller",
+        notification_id="leck",
+        message="Leck",
+        duration={"minutes": 15},
+    )
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+    await hass.async_block_till_done()
+    freezer.move_to(dt_util.utcnow() + timedelta(minutes=5))
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    danach = config_entry.runtime_data
+    assert danach.notification_engine.counts.active == 1
+
+    freezer.move_to(dt_util.utcnow() + timedelta(minutes=11))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+    assert danach.notification_engine.counts.active == 0
+    seite = await danach.event_store.async_query(EventQuery())
+    assert seite.events[0].close_reason is CloseReason.EXPIRED
+
+
+async def test_eine_waehrend_des_neustarts_abgelaufene_frist_endet_beim_start(
+    hass: HomeAssistant, runtime, config_entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    await erzeugen(
+        hass,
+        owner="automation.keller",
+        notification_id="leck",
+        message="Leck",
+        duration={"minutes": 15},
+    )
+    beginn = runtime.notification_engine.active_events()[0].start_time
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+    await hass.async_block_till_done()
+    freezer.move_to(dt_util.utcnow() + timedelta(hours=2))
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    danach = config_entry.runtime_data
+    assert danach.notification_engine.counts.active == 0
+    seite = await danach.event_store.async_query(EventQuery())
+    assert seite.events[0].close_reason is CloseReason.EXPIRED
+    # Beendet zum Zeitpunkt der Frist, nicht zum Neustart.
+    assert seite.events[0].end_time == beginn + timedelta(minutes=15)
+
+
+async def test_ohne_neue_dauer_entfaellt_die_frist(
+    hass: HomeAssistant, runtime, freezer: FrozenDateTimeFactory
+) -> None:
+    """Ein erneutes create ohne duration hebt die alte Frist auf."""
+    daten = {"owner": "automation.keller", "notification_id": "leck", "message": "Leck"}
+    await erzeugen(hass, **daten, duration={"minutes": 15})
+    await erzeugen(hass, **daten)
+    assert runtime.notification_engine.active_events()[0].expires_at is None
+
+    freezer.move_to(dt_util.utcnow() + timedelta(minutes=16))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert runtime.notification_engine.counts.active == 1

@@ -1306,6 +1306,62 @@ const FAELLE = [
       pruefe(element(".error").textContent.includes("kein gültiges JSON"), element(".error").textContent);
     },
   },
+  {
+    id: "L79",
+    titel: "Ein Doppelklick auf 'Speichern' legt eine neue Regel nur einmal an",
+    async fn() {
+      await oeffneEditor();
+      await klick('[data-action="cancel-rule"]');
+      await klick('[data-action="new-rule"]');
+      await bisSichtbar(".editor-head");
+      window.__verzoegerung = (kommando) => (kommando === "save_rule" ? 200 : 0);
+      try {
+        const ab = marke();
+        const knopf = element('[data-action="save-rule"]');
+        knopf.click();
+        knopf.click();
+        await warte(400);
+        gleich(anzahl(ab, "save_rule"), 1, "Speicheraufrufe");
+      } finally {
+        window.__verzoegerung = null;
+      }
+    },
+  },
+  {
+    id: "L80",
+    titel: "Eine verspaetete Antwort auf eine alte Suche ueberschreibt die neue nicht",
+    async fn() {
+      await seite("discovery");
+      window.__verzoegerung = (kommando, nachricht) =>
+        kommando === "discover" && nachricht.search === "bad" ? 900 : 0;
+      try {
+        await tippe('[data-discovery="search"]', "bad");
+        await nachEntprellung();
+        await tippe('[data-discovery="search"]', "spiegel");
+        await nachEntprellung();
+        await warte(500);
+        const namen = [...SR().querySelectorAll(".entity-name")].map((e) => e.textContent);
+        gleich(namen, ["Spiegellicht"], "Treffer nach der neuen Suche");
+      } finally {
+        window.__verzoegerung = null;
+        await tippe('[data-discovery="search"]', "");
+        await nachEntprellung();
+      }
+    },
+  },
+  {
+    id: "L81",
+    titel: "Nach 'Entity ersetzen' traegt die Seite den Namen der neuen Entity",
+    async fn() {
+      await oeffneEditor();
+      await klick('[data-action="cancel-rule"]');
+      window.__promptAntwort = "person.alex";
+      await klick('[data-action="replace-entity"]');
+      await bisSichtbar('[data-action="new-rule"]');
+      pruefe(window.__text().includes("Regeln für Alex"), "noch der alte Name");
+      window.__promptAntwort = null;
+    },
+  },
 
   // -- Deaktivieren -------------------------------------------------------
   {
