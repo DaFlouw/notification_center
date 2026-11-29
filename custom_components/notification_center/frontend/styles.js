@@ -27,7 +27,7 @@ sheet.replaceSync(`
     --nc-text: #1b2430;
     --nc-mid: #455468;
     --nc-muted: #5a6778;
-    --nc-faint: #6b7686;
+    --nc-faint: #647080;
     --nc-border: #e1e7ef;
     --nc-control: #d5dce6;
     --nc-divider: #e9eef4;
@@ -44,7 +44,7 @@ sheet.replaceSync(`
     --nc-accent-hover: #01579b;
     --nc-accent-chip: #e3f3fd;
     --nc-accent-ink: #0b5580;
-    --nc-link: #0277bd;
+    --nc-link: #026fb1;
     --nc-count-selected: #01579b;
 
     --nc-alarm: #db4437;
@@ -458,6 +458,10 @@ sheet.replaceSync(`
   }
 
   a:hover, .link:hover { color: var(--nc-accent-hover); }
+  /* Zerstoerend: in der Farbe des Alarms, nicht im Blau von "Bearbeiten". */
+  .link.danger { color: var(--nc-alarm-ink); }
+  /* Auch ein kleiner Verweis bietet ein Ziel von mindestens 24 px Hoehe. */
+  button.link { min-height: 24px; }
   .row > .link { padding: 12px 4px; }
 
   button.action, .btn {
@@ -916,7 +920,9 @@ sheet.replaceSync(`
 
   .suggestion-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .suggestion .chip { background: var(--nc-subtle); }
-  .why { max-width: 65ch; margin: 0; color: var(--nc-mid); font-size: 13px; }
+  /* Breit genug fuer die uebliche Begruendung in einer Zeile; "pretty"
+     laesst kein einzelnes Wort allein in die zweite fallen. */
+  .why { max-width: 100ch; margin: 0; color: var(--nc-mid); font-size: 13px; text-wrap: pretty; }
 
   /* -- Uebriges ------------------------------------------------------- */
 

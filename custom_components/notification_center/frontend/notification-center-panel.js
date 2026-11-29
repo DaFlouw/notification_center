@@ -216,6 +216,10 @@ class NotificationCenterPanel extends HTMLElement {
   #setupErledigt = true;
   #backendZuAlt = false;
   #fehler = null;
+  // Der Fehler, der schon angesagt und ins Bild geholt wurde. Das Panel
+  // zeichnet bei jedem Ereignis neu; ohne diese Marke kaeme dieselbe Meldung
+  // jedes Mal wieder.
+  #fehlerGezeigt = null;
 
   /** Was beim naechsten fertigen Zeichnen eingeblendet wird: ``page``, ``list`` oder nichts. */
   #einblenden = null;
@@ -1226,6 +1230,7 @@ class NotificationCenterPanel extends HTMLElement {
     // Betrieb aendern, wenn der Anwender sie in Home Assistant umstellt.
     waehleSprache(this.#hass);
     const fokus = this.#merkeFokus();
+    const neuerFehler = Boolean(this.#fehler) && this.#fehler !== this.#fehlerGezeigt;
 
     this.shadowRoot.innerHTML = `
       <header>
@@ -1238,7 +1243,7 @@ class NotificationCenterPanel extends HTMLElement {
             (seite) =>
               `<button data-page="${seite}" ${
                 this.#aktiveSeite() === seite ? 'aria-current="page"' : ""
-              }>${t(`nav.${seite}`)}${this.#zaehler(seite)}</button>`
+              }${this.#reiterName(seite)}>${t(`nav.${seite}`)}${this.#zaehler(seite)}</button>`
           ).join("")}
         </nav>
       </header>
@@ -1249,7 +1254,9 @@ class NotificationCenterPanel extends HTMLElement {
             ? // Maskiert: der Text kommt aus dem Backend und gibt dabei die
               // Eingabe wieder -- etwa die Kennung aus dem Dialog zum
               // Ersetzen einer Entity (Issue 15).
-              `<div class="error">${escapeHtml(this.#fehler)}</div>`
+              `<div class="error" data-fehler${neuerFehler ? ' role="alert"' : ""}>${escapeHtml(
+                this.#fehler
+              )}</div>`
             : ""
         }
         ${this.#inhalt(locale)}
@@ -1257,6 +1264,13 @@ class NotificationCenterPanel extends HTMLElement {
     `;
 
     this.#stelleFokusHer(fokus);
+
+    // Ein neuer Fehler steht oben, die Aktion war vielleicht weit unten:
+    // ins Bild holen, sonst bleibt das Scheitern unbemerkt.
+    if (neuerFehler) {
+      this.shadowRoot.querySelector("[data-fehler]")?.scrollIntoView?.({ block: "nearest" });
+    }
+    this.#fehlerGezeigt = this.#fehler;
 
     // Eingeblendet wird, was fertig geladen ist. Waehrend eine Seite noch
     // laedt, bleibt der Wunsch stehen -- sonst blendete nur der Hinweis
@@ -1411,13 +1425,24 @@ class NotificationCenterPanel extends HTMLElement {
 
   /** Die Zahl am Reiter: laufende Meldungen und Regelbestand. */
   #zaehler(seite) {
-    const anzahl =
-      seite === "dashboard"
-        ? this.#dashboard.active.length
-        : seite === "rules"
-          ? this.#regelAnzahl
-          : 0;
+    const anzahl = this.#anzahlAmReiter(seite);
     return anzahl ? `<span class="count">${anzahl}</span>` : "";
+  }
+
+  #anzahlAmReiter(seite) {
+    if (seite === "dashboard") return this.#dashboard.active.length;
+    if (seite === "rules") return this.#regelAnzahl;
+    return 0;
+  }
+
+  /**
+   * Der Name des Reiters fuer Screenreader. Ohne ihn lasen sie Name und Zahl
+   * als ein Wort -- "Regeln12".
+   */
+  #reiterName(seite) {
+    const anzahl = this.#anzahlAmReiter(seite);
+    if (!anzahl) return "";
+    return ` aria-label="${escapeHtml(t("nav.countLabel", { page: t(`nav.${seite}`), count: anzahl }))}"`;
   }
 
   #willkommen() {

@@ -5,7 +5,7 @@ Es ist verbindlich: weicht die Umsetzung ab, ist die Umsetzung falsch oder
 dieses Dokument wird geändert – nicht stillschweigend eines von beiden.
 
 Dafür sorgen zwei Tests. `tests/frontend/konzept.test.js` vergleicht die
-Palette hier mit `styles.js` und läuft bei jedem Push. Die Fälle H1 bis H75 des
+Palette hier mit `styles.js` und läuft bei jedem Push. Die Fälle H1 bis H77 des
 Prüfstands (`tests/panel/index.html`) messen im Browser an den gezeichneten
 Elementen nach, hell und dunkel. Beide lesen dieselbe Quelle,
 `tests/panel/konzept.js`; die beiden Tabellen unten werden daraus erzeugt
@@ -42,7 +42,7 @@ Jede Farbe heißt im Stylesheet `--nc-<Name>`.
 | `text` | `#1b2430` | `#e6e9ee` | Text |
 | `mid` | `#455468` | `#9aa4b2` | Reiter, Abschnittstitel, Dauer |
 | `muted` | `#5a6778` | `#9aa4b2` | Nebentext, Kennungen, Platzhalter |
-| `faint` | `#6b7686` | `#9aa4b2` | Versionszeile |
+| `faint` | `#647080` | `#9aa4b2` | Versionszeile |
 | `border` | `#e1e7ef` | `#2c333d` | Rahmen der Karten |
 | `control` | `#d5dce6` | `#3a424e` | Rahmen der Knöpfe und Felder |
 | `divider` | `#e9eef4` | `#2c333d` | Trennlinie zwischen Entities |
@@ -57,7 +57,7 @@ Jede Farbe heißt im Stylesheet `--nc-<Name>`.
 | `accent-hover` | `#01579b` | `#039be5` | Hauptknopf und Verweis unter dem Zeiger |
 | `accent-chip` | `#e3f3fd` | `#1d4a63` | leiser Knopf, gewählte Pille |
 | `accent-ink` | `#0b5580` | `#8fd3ff` | Schrift darauf |
-| `link` | `#0277bd` | `#6cc4f5` | Verweis |
+| `link` | `#026fb1` | `#6cc4f5` | Verweis |
 | `count-selected` | `#01579b` | `#8fd3ff` | Zahl am gewählten Reiter |
 | `alarm` | `#db4437` | `#db4437` | Punkt |
 | `alarm-tile` | `#fdeceb` | `#3a1f1e` | Kachel, Typwahl |
@@ -120,7 +120,8 @@ bleibt in beiden Modi weiß.
   Ansicht, leise (`accent-chip`) für eine naheliegende Nebensache, umrandet für
   alles Übrige. Violett (`special-chip`) nur für Vorschläge.
 - **Verweis** – blau ohne Unterstreichung, für Wege zu einer anderen Ansicht
-  (»Regeln«, »Bearbeiten«).
+  (»Regeln«, »Bearbeiten«). Ein zerstörender Verweis wie »Löschen« steht in
+  `alarm-ink`. Jeder Verweis bietet ein Ziel von mindestens 24 px Höhe.
 - **Umschalter** – die Wahl ist dunkel gefüllt, überall. Dasselbe gilt für
   »Alle …« unter den Filterpillen.
 - **Filterleiste** – Historie, Regeln und Discovery tragen dieselbe, damit
@@ -132,6 +133,8 @@ bleibt in beiden Modi weiß.
   bleibt blass stehen, statt zu verschwinden.
 - **Suchfeld** – Pille mit Lupe auf `subtle`, ohne Rahmen.
 - **Symbole** – Leuchte für Alarm, Dreieck für Warnung, Kreis mit i für Info.
+- **Fehler** – erscheinen oben über dem Inhalt, werden einmal angesagt
+  (`role="alert"`) und ins Bild geholt, wenn die Aktion weiter unten lag.
 - **Bewegung** – sparsam und kurz, 150 ms. Seiten- und Filterwechsel blenden
   den neuen Inhalt ein (nur die Deckkraft, damit nichts verrutscht);
   Aktualisierungen aus Home Assistant blenden nicht, sonst flackerte die Liste
@@ -390,6 +393,8 @@ mit ihrem Namen aus der Palette da und wird hell und dunkel geprüft.
 | H73 | Historie | Nebenaktion Alle löschen | min-height: `36px` · background-color: `rgba(0, 0, 0, 0)` · color: `alarm-ink` |
 | H74 | Regeln | Nebenaktion Alle einklappen | min-height: `36px` · background-color: `rgba(0, 0, 0, 0)` · color: `link` |
 | H75 | Discovery | Anzahl in der Leiste | color: `muted` · font-size: `13px` · min-height: `36px` |
+| H76 | Regeln | Verweis Löschen | color: `alarm-ink` · font-size: `14px` |
+| H77 | Regeln | Verweis in Meldet gerade | color: `link` · min-height: `24px` |
 <!-- MASSE:ENDE -->
 
 ## 8 Änderungen gegenüber dem ersten Entwurf

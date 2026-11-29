@@ -721,7 +721,7 @@ function regelZeile(
             ? `<span class="badge">${t("rules.editing")}</span>`
             : `<button class="link" data-action="edit-rule" ${ziel}>${t("common.edit")}</button>`
         }
-        <button class="link" data-action="delete-rule" ${ziel}>${t("common.delete")}</button>
+        <button class="link danger" data-action="delete-rule" ${ziel}>${t("common.delete")}</button>
       </div>
     </li>
   `;
@@ -838,21 +838,24 @@ function bedingungText(bedingung, namen = {}) {
       bedingung.release_threshold != null
         ? t("rules.describe.back", { value: bedingung.release_threshold })
         : "";
-    text = `${quelle} ${operator} ${bedingung.threshold}${hysterese}`;
+    // Verneint steht das "nicht" vor dem Vergleich: "Zustand nicht groesser
+    // als 70" -- nicht als Klammer um die ganze Bedingung.
+    const nicht = bedingung.negate ? t("rules.describe.not") : "";
+    text = `${quelle} ${nicht}${operator} ${bedingung.threshold}${hysterese}`;
   } else {
     const zustaende = (bedingung.states || []).join(t("rules.describe.or"));
+    // Eine verneinte Bedingung "ist" wird zu "ist nicht" und umgekehrt -- so
+    // steht es auch im Editor. "wechselt zu" laesst sich nicht verneinen.
+    const verneint = Boolean(bedingung.negate) && bedingung.kind !== "state_changed_to";
+    const istNicht = (bedingung.kind === "state_is_not") !== verneint;
     const einleitung =
       bedingung.kind === "state_changed_to"
         ? t("rules.describe.changesTo")
-        : bedingung.kind === "state_is_not"
+        : istNicht
           ? t("rules.describe.isNot")
           : t("rules.describe.is");
     text = `${quelle} ${einleitung} ${zustaende}`;
   }
-
-  // Die Klammer ist noetig: "nicht Zustand ist on" waere mehrdeutig, verneint
-  // ist die ganze Bedingung.
-  if (bedingung.negate) text = `${t("rules.describe.not")}(${text})`;
 
   const ort = bedingung.entity_id ? `${namen[bedingung.entity_id] || bedingung.entity_id}: ` : "";
   return `${ort}${text}`;
