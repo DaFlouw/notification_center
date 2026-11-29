@@ -31,6 +31,7 @@ export default {
   "nav.history": "Historie",
   "nav.rules": "Regeln",
   "nav.discovery": "Discovery",
+  "nav.countLabel": "{page}, {count}",
 
   // -- Dashboard ------------------------------------------------------
   "dashboard.quiet": "Alles ruhig",
@@ -288,6 +289,9 @@ export default {
   "editor.statusMet": "Stand jetzt: die Bedingung ist erfüllt",
   "editor.statusNotMet": "Stand jetzt: die Bedingung ist nicht erfüllt",
   "editor.statusUnknown": "Stand jetzt: nicht zu beurteilen",
+  "editor.statusUnknownValue": "Stand jetzt: der Wert von {name} ist gerade unbekannt",
+  "editor.statusUnknownChange": "Stand jetzt: ein Wechsel zählt erst, wenn er geschieht",
+  "editor.statusUnknownIncomplete": "Stand jetzt: die Bedingung ist noch nicht vollständig",
   "editor.stepWhen": "Wann soll gemeldet werden?",
   "editor.stepHowLong": "Wie lange muss das anhalten?",
   "editor.stepWhat": "Was soll erscheinen?",
@@ -319,7 +323,8 @@ export default {
   "editor.placeholder.unit": "Einheit",
   "discovery.viewSuggestions": "Vorschläge ansehen",
   "discovery.whyLead": "Warum dieser Vorschlag:",
-  "discovery.moreTypes": "{count} weitere Typen",
+  "discovery.moreTypes_one": "{count} weiterer Typ",
+  "discovery.moreTypes_other": "{count} weitere Typen",
   "discovery.fewerTypes": "Weniger Typen",
   "rules.removeEntity": "Entity entfernen",
   "editor.manyStates": "{count} bekannte Zustände – beim Tippen kommen Vorschläge; mehrere mit Komma trennen",

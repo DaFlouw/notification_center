@@ -518,6 +518,28 @@ describe("Regel-Editor", () => {
     assert.match(html, /gerade: Aus/);
   });
 
+  it("setzt im Ablauf die Werte dieses Augenblicks in den Text", () => {
+    const html = renderRules({
+      ...zustand(EINE_REGEL, { ...EINE_REGEL[0], message_template: "{name} ist {state}, {value}{unit}" }),
+      labels: { "light.a": { on: "An", off: "Aus" } },
+      current: { "light.a": { state: "off", attributes: {} } },
+    });
+    // {unit} ist unbekannt: es bleibt sichtbar, aber nicht als Technik.
+    assert.match(html, /ist Aus, off\[Einheit\]/);
+    assert.doesNotMatch(html, /class="entity-name">[^<]*\{value\}/);
+  });
+
+  it("sagt, warum sich die Regel gerade nicht beurteilen laesst", () => {
+    const ohneWert = renderRules(zustand(EINE_REGEL, { ...EINE_REGEL[0] }));
+    assert.match(ohneWert, /Stand jetzt: der Wert von [^<]+ ist gerade unbekannt/);
+
+    const leer = renderRules({
+      ...zustand(EINE_REGEL, { ...EINE_REGEL[0], states: [] }),
+      current: { "light.a": { state: "off", attributes: {} } },
+    });
+    assert.match(leer, /Stand jetzt: die Bedingung ist noch nicht vollständig/);
+  });
+
   it("bietet die Entity von ihrer Regelseite aus zum Entfernen an", () => {
     const html = renderRules(zustand(ZWEI_REGELN, null));
     assert.match(html, /data-action="remove-entity"\s+data-entity="light.a"/);
@@ -773,8 +795,9 @@ describe("Verknuepfte Bedingungen", () => {
     assert.match(text, /climate\.wohnzimmer: Zustand ist heat/);
   });
 
-  it("klammert eine verneinte Bedingung", () => {
-    // Ohne Klammer waere "nicht Zustand ist home" nicht zu lesen.
+  it("verneint eine Bedingung am Verb, wie der Editor", () => {
+    // Nicht "nicht (Zustand ist home)": die Klammer las sich wie Technik, und
+    // die Karten sagen dasselbe anders. "ist nicht" steht so auch im Editor.
     const text = beschreibung(
       {
         ...VERKNUEPFT,
@@ -790,7 +813,37 @@ describe("Verknuepfte Bedingungen", () => {
       },
       { "person.alex": "Alex" }
     );
-    assert.match(text, /Alex: nicht \(Zustand ist home\)/);
+    assert.match(text, /Alex: Zustand ist nicht home/);
+  });
+
+  it("verneint einen Zahlenwert vor dem Vergleich", () => {
+    const text = beschreibung(
+      {
+        ...VERKNUEPFT,
+        extra_conditions: [
+          {
+            entity_id: "climate.wohnzimmer",
+            kind: "numeric",
+            operator: "gt",
+            threshold: 23,
+            negate: true,
+            value_source: { kind: "attribute", attribute: "temperature" },
+          },
+        ],
+      },
+      NAMEN
+    );
+    assert.match(text, /temperature nicht größer als 23/);
+  });
+
+  it("hebt eine verneinte 'ist nicht' wieder auf", () => {
+    const text = beschreibung({
+      ...VERKNUEPFT,
+      extra_conditions: [
+        { entity_id: "person.alex", kind: "state_is_not", states: ["home"], negate: true, value_source: { kind: "state", attribute: null } },
+      ],
+    });
+    assert.match(text, /person\.alex: Zustand ist home/);
   });
 
   it("beschreibt eine einzelne Bedingung unveraendert", () => {

@@ -32,6 +32,7 @@ export default {
   "nav.history": "History",
   "nav.rules": "Rules",
   "nav.discovery": "Discovery",
+  "nav.countLabel": "{page}, {count}",
 
   // -- Dashboard ------------------------------------------------------
   "dashboard.quiet": "All quiet",
@@ -289,6 +290,9 @@ export default {
   "editor.statusMet": "Right now the condition applies",
   "editor.statusNotMet": "Right now the condition does not apply",
   "editor.statusUnknown": "Cannot be judged right now",
+  "editor.statusUnknownValue": "Right now the value of {name} is unknown",
+  "editor.statusUnknownChange": "A change only counts when it happens",
+  "editor.statusUnknownIncomplete": "The condition is not complete yet",
   "editor.stepWhen": "When should it report?",
   "editor.stepHowLong": "How long does it have to last?",
   "editor.stepWhat": "What should appear?",
@@ -320,7 +324,8 @@ export default {
   "editor.placeholder.unit": "Unit",
   "discovery.viewSuggestions": "View suggestions",
   "discovery.whyLead": "Why this suggestion:",
-  "discovery.moreTypes": "{count} more types",
+  "discovery.moreTypes_one": "{count} more type",
+  "discovery.moreTypes_other": "{count} more types",
   "discovery.fewerTypes": "Fewer types",
   "rules.removeEntity": "Remove entity",
   "editor.manyStates": "{count} known states – type to get suggestions; separate several with commas",

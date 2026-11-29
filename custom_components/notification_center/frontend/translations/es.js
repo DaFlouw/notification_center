@@ -31,6 +31,7 @@ export default {
   "nav.history": "Historial",
   "nav.rules": "Reglas",
   "nav.discovery": "Descubrimiento",
+  "nav.countLabel": "{page}, {count}",
 
   // -- Panel ----------------------------------------------------------
   "dashboard.quiet": "Todo tranquilo",
@@ -291,6 +292,9 @@ export default {
   "editor.statusMet": "Ahora mismo la condición se cumple",
   "editor.statusNotMet": "Ahora mismo la condición no se cumple",
   "editor.statusUnknown": "Ahora mismo no se puede valorar",
+  "editor.statusUnknownValue": "Ahora mismo el valor de {name} es desconocido",
+  "editor.statusUnknownChange": "Un cambio solo cuenta cuando ocurre",
+  "editor.statusUnknownIncomplete": "La condición aún no está completa",
   "editor.stepWhen": "¿Cuándo debe avisar?",
   "editor.stepHowLong": "¿Cuánto tiempo debe mantenerse?",
   "editor.stepWhat": "¿Qué debe aparecer?",
@@ -322,7 +326,8 @@ export default {
   "editor.placeholder.unit": "Unidad",
   "discovery.viewSuggestions": "Ver sugerencias",
   "discovery.whyLead": "Por qué esta sugerencia:",
-  "discovery.moreTypes": "{count} tipos más",
+  "discovery.moreTypes_one": "{count} tipo más",
+  "discovery.moreTypes_other": "{count} tipos más",
   "discovery.fewerTypes": "Menos tipos",
   "rules.removeEntity": "Quitar entidad",
   "editor.manyStates": "{count} estados conocidos: escribe para ver sugerencias; separa varios con comas",

@@ -190,20 +190,22 @@ function zeile(event, bereichsnamen, locale) {
         ${ort ? `<span class="row-sub">${escapeHtml(ort)}</span>` : ""}
       </span>
       ${
-        event.active
-          ? `<span class="pill ok">${t("dashboard.active")}</span>`
-          : `<span class="duration">${eventDuration(event)}</span>`
-      }
-      ${
         deaktiviert(event)
           ? `<button class="btn soft" data-action="reactivate-event"
                      data-event="${escapeHtml(event.event_id)}"
                      title="${t("history.reactivateHint")}">${t("history.reactivate")}</button>`
           : ""
       }
+      <!-- Dauer und "aktiv" stehen in einer Spalte, bei jeder Zeile an derselben
+           Stelle; "Wieder aktivieren" steht davor, nicht dazwischen. -->
+      <span class="row-state">${
+        event.active
+          ? `<span class="pill ok">${t("dashboard.active")}</span>`
+          : `<span class="duration">${eventDuration(event)}</span>`
+      }</span>
       ${
         event.active
-          ? ""
+          ? `<span class="delete-slot" aria-hidden="true"></span>`
           : `<button class="icon-btn delete" data-action="delete-event" data-event="${escapeHtml(event.event_id)}"
                      title="${t("history.deleteEntry")}" aria-label="${t("history.deleteEntry")}">${icon("close", 18)}</button>`
       }

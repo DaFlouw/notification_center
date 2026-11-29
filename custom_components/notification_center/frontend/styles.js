@@ -27,9 +27,10 @@ sheet.replaceSync(`
     --nc-text: #1b2430;
     --nc-mid: #455468;
     --nc-muted: #5a6778;
-    --nc-faint: #6b7686;
+    --nc-faint: #647080;
     --nc-border: #e1e7ef;
     --nc-control: #d5dce6;
+    --nc-field: #848f9e;
     --nc-divider: #e9eef4;
     --nc-dashed: #c9d1dc;
     --nc-nav: #e4eaf2;
@@ -44,7 +45,7 @@ sheet.replaceSync(`
     --nc-accent-hover: #01579b;
     --nc-accent-chip: #e3f3fd;
     --nc-accent-ink: #0b5580;
-    --nc-link: #0277bd;
+    --nc-link: #026fb1;
     --nc-count-selected: #01579b;
 
     --nc-alarm: #db4437;
@@ -106,6 +107,7 @@ sheet.replaceSync(`
     --nc-faint: #9aa4b2;
     --nc-border: #2c333d;
     --nc-control: #3a424e;
+    --nc-field: #636d7b;
     --nc-divider: #2c333d;
     --nc-dashed: #3a424e;
     --nc-nav: #232a33;
@@ -378,6 +380,18 @@ sheet.replaceSync(`
 
   .time { min-width: 44px; }
 
+  /* Feste Spalten am Zeilenende der Historie und der Discovery. */
+  .row-state { display: flex; flex: none; justify-content: flex-end; }
+  .entity-actions { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 14px; }
+  @media (min-width: 761px) {
+    .row-state { min-width: 64px; }
+    .row > .delete-slot { flex: none; width: 44px; margin-left: 10px; }
+    .entity-actions { min-width: 300px; }
+  }
+  @media (max-width: 760px) {
+    .row > .delete-slot { display: none; }
+  }
+
   .mono {
     font-family: "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 12px;
@@ -458,6 +472,10 @@ sheet.replaceSync(`
   }
 
   a:hover, .link:hover { color: var(--nc-accent-hover); }
+  /* Zerstoerend: in der Farbe des Alarms, nicht im Blau von "Bearbeiten". */
+  .link.danger { color: var(--nc-alarm-ink); }
+  /* Auch ein kleiner Verweis bietet ein Ziel von mindestens 24 px Hoehe. */
+  button.link { min-height: 24px; }
   .row > .link { padding: 12px 4px; }
 
   button.action, .btn {
@@ -589,10 +607,12 @@ sheet.replaceSync(`
   .filters.tight { gap: 6px; }
   .footer-link .spacer { flex: 1; }
 
+  /* Felder tragen einen kraeftigeren Rahmen als Knoepfe: der Rahmen ist das
+     Einzige, was ein leeres Feld als Feld erkennbar macht (3:1). */
   select, input[type="search"], input[type="text"], input[type="number"] {
     min-height: 40px;
     padding: 0 14px;
-    border: 1px solid var(--nc-control);
+    border: 1px solid var(--nc-field);
     border-radius: 999px;
     background: var(--nc-surface);
     color: var(--nc-text);
@@ -916,7 +936,9 @@ sheet.replaceSync(`
 
   .suggestion-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .suggestion .chip { background: var(--nc-subtle); }
-  .why { max-width: 65ch; margin: 0; color: var(--nc-mid); font-size: 13px; }
+  /* Breit genug fuer die uebliche Begruendung in einer Zeile; "pretty"
+     laesst kein einzelnes Wort allein in die zweite fallen. */
+  .why { max-width: 100ch; margin: 0; color: var(--nc-mid); font-size: 13px; text-wrap: pretty; }
 
   /* -- Uebriges ------------------------------------------------------- */
 

@@ -1471,6 +1471,31 @@ const FAELLE = [
       pruefe(window.__text().includes("Ereignisse heute"), "das Panel reagiert nicht mehr");
     },
   },
+  {
+    id: "L85",
+    titel: "Ein Fehler weit unten wird ins Bild geholt und einmal angesagt",
+    async fn() {
+      await seite("rules");
+      // Die Aktion liegt am Ende der Seite, die Meldung erscheint oben.
+      const knopf = element('[data-action="remove-entity"]');
+      knopf.scrollIntoView({ block: "center" });
+      window.__confirmAntwort = true;
+      window.__naechsterFehler = "Entfernen fehlgeschlagen";
+      await klick('[data-action="remove-entity"]');
+
+      const fehler = SR().querySelector("main .error");
+      pruefe(fehler, "keine Fehlermeldung");
+      pruefe(fehler.getAttribute("role") === "alert", "die Meldung wird nicht angesagt");
+      const oben = fehler.getBoundingClientRect().top;
+      pruefe(oben >= 0 && oben < window.innerHeight, `die Meldung liegt ausserhalb des Bildes (${Math.round(oben)} px)`);
+
+      // Beim naechsten Zeichnen kommt dieselbe Meldung nicht noch einmal.
+      await klick('[data-action="set-rule-group"][data-value="type"]');
+      pruefe(!SR().querySelector("main .error[role]"), "die Meldung wird wiederholt angesagt");
+      await klick('[data-action="set-rule-group"][data-value="room"]');
+      window.scrollTo(0, 0);
+    },
+  },
 ];
 
 /**

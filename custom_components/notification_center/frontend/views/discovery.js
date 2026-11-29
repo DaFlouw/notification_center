@@ -233,7 +233,11 @@ function entityZeile(eintrag, vorschlaege) {
 
         ${wert ? `<span class="chip on-surface">${escapeHtml(wert)}</span>` : ""}
 
-        ${eintrag.monitored ? ueberwacht(eintrag, ziel) : unbeobachtet(eintrag, vorschlaege, ziel)}
+        <!-- Die Aktionen in einer Spalte fester Breite: so steht der Wert
+             davor in jeder Zeile an derselben Stelle. -->
+        <span class="entity-actions">${
+          eintrag.monitored ? ueberwacht(eintrag, ziel) : unbeobachtet(eintrag, vorschlaege, ziel)
+        }</span>
       </div>
 
       ${offen ? vorschlagsBlock(eintrag, vorschlaege) : ""}

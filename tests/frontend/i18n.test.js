@@ -107,6 +107,12 @@ describe("Woerterbuecher", () => {
     }
   });
 
+  it("sagt 'ein weiterer Typ' in der Einzahl", () => {
+    setzeSprache("de");
+    assert.equal(t("discovery.moreTypes", { count: 1 }), "1 weiterer Typ");
+    assert.equal(t("discovery.moreTypes", { count: 7 }), "7 weitere Typen");
+  });
+
   it("haben zu jeder Zahlform beide Varianten", () => {
     for (const [code, woerterbuch] of Object.entries(SPRACHEN)) {
       for (const key of Object.keys(woerterbuch)) {

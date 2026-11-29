@@ -221,7 +221,7 @@ function ablauf(entwurf, umfeld) {
     <section class="card pad" aria-label="${t("editor.flowTitle")}">
       <div class="flow-head">
         <h3>${t("editor.flowTitle")}</h3>
-        <span class="row-sub">${escapeHtml(gesamturteil(entwurf, urteile))}</span>
+        <span class="row-sub">${escapeHtml(gesamturteil(entwurf, bedingungen, urteile, umfeld))}</span>
       </div>
       <div class="flow">
         <div class="flow-box flow-conds">${zeilen}</div>
@@ -242,7 +242,9 @@ function ablauf(entwurf, umfeld) {
             <strong>${escapeHtml(typeLabel(entwurf.type))}</strong>
           </div>
           <span class="entity-name">${escapeHtml(
-            entwurf.message_template || t("editor.flowNoText")
+            entwurf.message_template
+              ? meldungsVorschau(entwurf.message_template, bedingungen[0], umfeld)
+              : t("editor.flowNoText")
           )}</span>
           <span class="row-sub">${t("editor.flowEnds")}</span>
         </div>
@@ -335,8 +337,45 @@ export function trifftZu(bedingung, umfeld) {
   return bedingung.negate ? !ergebnis : ergebnis;
 }
 
-function gesamturteil(entwurf, urteile) {
-  if (urteile.some((urteil) => urteil === null)) return t("editor.statusUnknown");
+/**
+ * Der Meldungstext, wie er jetzt erschiene: die Platzhalter mit den Werten
+ * dieses Augenblicks. Was gerade unbekannt ist, steht als "[Wert]" da --
+ * lesbar, und doch erkennbar als etwas, das erst die Meldung fuellt.
+ * Dieselben Platzhalter wie ``render_message`` im Backend.
+ */
+function meldungsVorschau(vorlage, erste, umfeld) {
+  const stand = umfeld.current[umfeld.entityId];
+  const zustand = stand?.state ?? null;
+  const werte = {
+    name: umfeld.name,
+    state: zustand === null ? null : zustandsName("", zustand, umfeld),
+    value: rohwert(erste, umfeld),
+    unit: stand?.attributes?.unit_of_measurement ?? null,
+    entity_id: umfeld.entityId,
+  };
+  return vorlage.replace(/\{(name|state|value|unit|entity_id)\}/g, (_, schluessel) => {
+    const wert = werte[schluessel];
+    if (wert !== null && wert !== undefined && wert !== "") return String(wert);
+    return schluessel === "entity_id" ? "" : `[${t(`editor.placeholder.${schluessel}`)}]`;
+  });
+}
+
+/** Warum sich eine Bedingung gerade nicht beurteilen laesst, als Satz. */
+function offenerGrund(bedingung, umfeld) {
+  if (bedingung.kind === "state_changed_to") return t("editor.statusUnknownChange");
+  const unvollstaendig =
+    bedingung.kind === "numeric"
+      ? bedingung.threshold === null || bedingung.threshold === "" || !Number.isFinite(Number(bedingung.threshold))
+      : !(bedingung.states || []).length;
+  if (unvollstaendig) return t("editor.statusUnknownIncomplete");
+  const kennung = bedingung.entity_id || "";
+  const name = kennung ? umfeld.names[kennung] || kennung : umfeld.name;
+  return t("editor.statusUnknownValue", { name });
+}
+
+function gesamturteil(entwurf, bedingungen, urteile, umfeld) {
+  const offen = urteile.indexOf(null);
+  if (offen >= 0) return offenerGrund(bedingungen[offen], umfeld) || t("editor.statusUnknown");
   const erfuellt = entwurf.logic === "any" ? urteile.some(Boolean) : urteile.every(Boolean);
   return erfuellt ? t("editor.statusMet") : t("editor.statusNotMet");
 }

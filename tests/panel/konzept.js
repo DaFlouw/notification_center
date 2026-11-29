@@ -23,9 +23,10 @@ export const PALETTE = {
   text: ["#1b2430", "#e6e9ee", "Text"],
   mid: ["#455468", "#9aa4b2", "Reiter, Abschnittstitel, Dauer"],
   muted: ["#5a6778", "#9aa4b2", "Nebentext, Kennungen, Platzhalter"],
-  faint: ["#6b7686", "#9aa4b2", "Versionszeile"],
+  faint: ["#647080", "#9aa4b2", "Versionszeile"],
   border: ["#e1e7ef", "#2c333d", "Rahmen der Karten"],
-  control: ["#d5dce6", "#3a424e", "Rahmen der Knöpfe und Felder"],
+  control: ["#d5dce6", "#3a424e", "Rahmen der Knöpfe"],
+  field: ["#848f9e", "#636d7b", "Rahmen der Eingabe- und Auswahlfelder (3:1)"],
   divider: ["#e9eef4", "#2c333d", "Trennlinie zwischen Entities"],
   dashed: ["#c9d1dc", "#3a424e", "gestrichelter Rahmen, unerfüllter Punkt"],
   nav: ["#e4eaf2", "#232a33", "Grund der Navigation, neutrale Pille"],
@@ -39,7 +40,7 @@ export const PALETTE = {
   "accent-hover": ["#01579b", "#039be5", "Hauptknopf und Verweis unter dem Zeiger"],
   "accent-chip": ["#e3f3fd", "#1d4a63", "leiser Knopf, gewählte Pille"],
   "accent-ink": ["#0b5580", "#8fd3ff", "Schrift darauf"],
-  link: ["#0277bd", "#6cc4f5", "Verweis"],
+  link: ["#026fb1", "#6cc4f5", "Verweis"],
   "count-selected": ["#01579b", "#8fd3ff", "Zahl am gewählten Reiter"],
 
   alarm: ["#db4437", "#db4437", "Punkt"],
@@ -199,7 +200,7 @@ export const MASSE = [
     soll: { "background-color": "subtle", "font-weight": "500" } },
   { id: "H47", seite: "discovery", was: "Knopf Vorschläge", auswahl: '[data-action="show-suggestions"]',
     soll: { "background-color": "special-chip", color: "special-ink", "min-height": "44px" } },
-  { id: "H48", seite: "discovery", was: "Knopf Übernehmen", auswahl: '.entity-item .row > [data-action="add-entity"]',
+  { id: "H48", seite: "discovery", was: "Knopf Übernehmen", auswahl: '.entity-item .entity-actions > [data-action="add-entity"]',
     soll: { "background-color": "surface", "border-top-color": "control", color: "text" } },
   { id: "H49", seite: "vorschlag", was: "Entity mit offenem Vorschlag", auswahl: ".entity-item.open",
     soll: { "background-color": "special-soft", "border-top-left-radius": "14px" } },
@@ -242,7 +243,7 @@ export const MASSE = [
   { id: "H67", seite: "editor", was: "nicht gewählter Typ", auswahl: ".type-tile.alarm",
     soll: { "background-color": "alarm-tile", color: "alarm-ink" } },
   { id: "H68", seite: "editor", was: "Meldungstext", auswahl: '[data-rule-field="message"]',
-    soll: { "min-height": "48px", "border-top-left-radius": "14px", "border-top-color": "control" } },
+    soll: { "min-height": "48px", "border-top-left-radius": "14px", "border-top-color": "field" } },
   { id: "H69", seite: "editor", was: "Platzhalter-Knopf", auswahl: ".btn.chip-btn",
     soll: { "background-color": "subtle", "min-height": "32px", "font-size": "13px" } },
   { id: "H70", seite: "editor", was: "Knopf Regel löschen", auswahl: '[data-action="delete-rule"]',
@@ -254,11 +255,23 @@ export const MASSE = [
 
   // -- Filterleiste: auf allen drei Seiten dieselbe --------------------------
   { id: "H72", seite: "history", was: "Auswahlfeld der Leiste", auswahl: ".bar-filters select",
-    soll: { "min-height": "36px", "border-top-color": "control" } },
+    soll: { "min-height": "36px", "border-top-color": "field" } },
   { id: "H73", seite: "history", was: "Nebenaktion Alle löschen", auswahl: ".bar-meta .btn.quiet",
     soll: { "min-height": "36px", "background-color": "rgba(0, 0, 0, 0)", color: "alarm-ink" } },
   { id: "H74", seite: "rules", was: "Nebenaktion Alle einklappen", auswahl: ".bar-meta .btn.quiet",
     soll: { "min-height": "36px", "background-color": "rgba(0, 0, 0, 0)", color: "link" } },
   { id: "H75", seite: "discovery", was: "Anzahl in der Leiste", auswahl: ".bar-meta",
     soll: { color: "muted", "font-size": "13px", "min-height": "36px" } },
+
+  // -- Design-Review: zerstoerend in Rot, kleine Verweise mit Ziel ------------
+  { id: "H76", seite: "rules", was: "Verweis Löschen", auswahl: '.rule [data-action="delete-rule"]',
+    soll: { color: "alarm-ink", "font-size": "14px" } },
+  { id: "H77", seite: "rules", was: "Verweis in Meldet gerade", auswahl: '.rule-line [data-action="edit-rule"]',
+    soll: { color: "link", "min-height": "24px" } },
+
+  // -- Design-Review: feste Spalten am Zeilenende ----------------------------
+  { id: "H78", seite: "history", was: "Spalte für Dauer und »aktiv«", auswahl: ".row > .row-state",
+    soll: { "min-width": "64px" } },
+  { id: "H79", seite: "discovery", was: "Spalte der Aktionen", auswahl: ".entity-item .entity-actions",
+    soll: { "min-width": "300px" } },
 ];
