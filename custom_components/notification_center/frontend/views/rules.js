@@ -12,7 +12,8 @@
  * Logik waere ohne Klammern nicht darstellbar.
  */
 
-import { categoryLabel, escapeHtml, eventDuration, typeLabel } from "../format.js";
+import { attributName, attributWert, zustandsName } from "../anzeige.js";
+import { bezug, categoryLabel, escapeHtml, eventDuration, typeLabel } from "../format.js";
 import { raw } from "../html.js";
 import { t } from "../i18n.js";
 import { icon } from "../icons.js";
@@ -270,9 +271,15 @@ export function ohneRegel(entities, rules) {
                 </span>
                 <button class="btn soft" data-action="show-rules"
                         data-entity="${escapeHtml(eintrag.entity_id)}"
-                        data-name="${escapeHtml(eintrag.name || "")}">${t("rules.create")}</button>
+                        data-name="${escapeHtml(eintrag.name || "")}"${bezug(
+                          t("rules.create"),
+                          eintrag.name || eintrag.entity_id
+                        )}>${t("rules.create")}</button>
                 <button class="btn" data-action="remove-entity"
-                        data-entity="${escapeHtml(eintrag.entity_id)}">${t("discovery.remove")}</button>
+                        data-entity="${escapeHtml(eintrag.entity_id)}"${bezug(
+                          t("discovery.remove"),
+                          eintrag.name || eintrag.entity_id
+                        )}>${t("discovery.remove")}</button>
               </li>
             `
           )
@@ -472,7 +479,10 @@ function regelLinie(regel, platzierung, namen, ereignis = null, mitOrt = false) 
             })}</span>`
           : `<span class="status">${t("rules.quiet")}</span>`
       }
-      <button class="link" data-action="edit-rule" ${ziel}>${t("common.edit")}</button>
+      <button class="link" data-action="edit-rule" ${ziel}${bezug(
+        t("common.edit"),
+        `${name}, ${beschreibung(regel, namen)}`
+      )}>${t("common.edit")}</button>
     </li>
   `;
 }
@@ -695,6 +705,8 @@ function regelZeile(
   if (wirdBearbeitet) klassen.push("editing");
 
   const zusaetze = (regel.extra_conditions || []).length;
+  // Fuer Screenreader: welche Regel "Bearbeiten" und "Loeschen" meinen.
+  const kontext = [entityName || entityId, beschreibung(regel, namen)].filter(Boolean).join(", ");
 
   return `
     <li class="${klassen.join(" ")}" title="${escapeHtml(beschreibung(regel, namen))}">
@@ -719,9 +731,14 @@ function regelZeile(
         ${
           wirdBearbeitet
             ? `<span class="badge">${t("rules.editing")}</span>`
-            : `<button class="link" data-action="edit-rule" ${ziel}>${t("common.edit")}</button>`
+            : `<button class="link" data-action="edit-rule" ${ziel}${bezug(t("common.edit"), kontext)}>${t(
+                "common.edit"
+              )}</button>`
         }
-        <button class="link danger" data-action="delete-rule" ${ziel}>${t("common.delete")}</button>
+        <button class="link danger" data-action="delete-rule" ${ziel}${bezug(
+          t("common.delete"),
+          kontext
+        )}>${t("common.delete")}</button>
       </div>
     </li>
   `;
@@ -735,14 +752,17 @@ function regelZeile(
  */
 function bedingungsZeilen(regel, namen) {
   const wort = regel.logic === "any" ? t("rules.logicWord.any") : t("rules.logicWord.all");
-  const zeilen = [`<div class="chips">${bedingungsChips({ ...regel, entity_id: null }, namen)}</div>`];
+  const zeilen = [
+    `<div class="chips">${bedingungsChips({ ...regel, entity_id: null }, namen, regel.entity_id)}</div>`,
+  ];
 
   for (const bedingung of regel.extra_conditions || []) {
     const vorsatz = bedingung.negate ? `${wort} ${t("rules.logicWord.not")}` : wort;
     zeilen.push(
       `<div class="chips"><span class="logic">${escapeHtml(vorsatz)}</span>${bedingungsChips(
         bedingung,
-        namen
+        namen,
+        regel.entity_id
       )}</div>`
     );
   }
@@ -758,15 +778,32 @@ function bedingungsZeilen(regel, namen) {
   return zeilen.join("");
 }
 
+/**
+ * Was eine Bedingung betrachtet -- "Zustand" oder der Name des Attributs --
+ * und ihre Werte, so wie Home Assistant sie nennt: "Fenster ist Offen" statt
+ * "ist on". ``eigene`` ist die Entity der Regel; ihr gilt eine Bedingung ohne
+ * eigene Kennung.
+ */
+function quelleText(bedingung, eigene) {
+  const entity = bedingung.entity_id || eigene;
+  return bedingung.value_source?.kind === "attribute"
+    ? attributName(entity, bedingung.value_source.attribute)
+    : t("common.state");
+}
+
+function wertText(bedingung, eigene, wert) {
+  const entity = bedingung.entity_id || eigene;
+  return bedingung.value_source?.kind === "attribute"
+    ? attributWert(entity, bedingung.value_source.attribute, wert)
+    : zustandsName(entity, wert);
+}
+
 /** Eine Bedingung als ein oder zwei Bausteine. Die Werte stehen fett. */
-export function bedingungsChips(bedingung, namen = {}) {
+export function bedingungsChips(bedingung, namen = {}, eigene = null) {
   const ort = bedingung.entity_id
     ? `${escapeHtml(namen[bedingung.entity_id] || bedingung.entity_id)} · `
     : "";
-  const quelle =
-    bedingung.value_source?.kind === "attribute"
-      ? escapeHtml(bedingung.value_source.attribute)
-      : t("common.state");
+  const quelle = escapeHtml(quelleText(bedingung, eigene));
 
   if (bedingung.kind === "numeric") {
     const operator = OPERATOREN.includes(bedingung.operator)
@@ -791,7 +828,7 @@ export function bedingungsChips(bedingung, namen = {}) {
         ? t("rules.describe.isNot")
         : t("rules.describe.is");
   const werte = (bedingung.states || [])
-    .map((wert) => `<strong>${escapeHtml(wert)}</strong>`)
+    .map((wert) => `<strong>${escapeHtml(wertText(bedingung, eigene, wert))}</strong>`)
     .join(escapeHtml(t("rules.describe.or")));
 
   return `<span class="chip">${ort}${quelle} ${einleitung} ${werte}</span>`;
@@ -808,9 +845,9 @@ export function bedingungsChips(bedingung, namen = {}) {
 export function beschreibung(regel, namen = {}) {
   // Ohne Kennung: die erste Bedingung gehoert immer der Entity der Regel, und
   // die steht in der Uebersicht schon als Ueberschrift darueber.
-  const teile = [bedingungText({ ...regel, entity_id: null })];
+  const teile = [bedingungText({ ...regel, entity_id: null }, namen, regel.entity_id)];
   for (const bedingung of regel.extra_conditions || []) {
-    teile.push(bedingungText(bedingung, namen));
+    teile.push(bedingungText(bedingung, namen, regel.entity_id));
   }
 
   const trenner = regel.logic === "any" ? t("rules.logic.any") : t("rules.logic.all");
@@ -823,11 +860,8 @@ export function beschreibung(regel, namen = {}) {
  * Nimmt die Regel selbst oder eine Teilbedingung: beide tragen dieselben
  * Felder, die Regel traegt ihre erste Bedingung direkt.
  */
-function bedingungText(bedingung, namen = {}) {
-  const quelle =
-    bedingung.value_source?.kind === "attribute"
-      ? `${bedingung.value_source.attribute}`
-      : t("common.state");
+function bedingungText(bedingung, namen = {}, eigene = null) {
+  const quelle = quelleText(bedingung, eigene);
 
   let text;
   if (bedingung.kind === "numeric") {
@@ -843,7 +877,9 @@ function bedingungText(bedingung, namen = {}) {
     const nicht = bedingung.negate ? t("rules.describe.not") : "";
     text = `${quelle} ${nicht}${operator} ${bedingung.threshold}${hysterese}`;
   } else {
-    const zustaende = (bedingung.states || []).join(t("rules.describe.or"));
+    const zustaende = (bedingung.states || [])
+      .map((wert) => wertText(bedingung, eigene, wert))
+      .join(t("rules.describe.or"));
     // Eine verneinte Bedingung "ist" wird zu "ist nicht" und umgekehrt -- so
     // steht es auch im Editor. "wechselt zu" laesst sich nicht verneinen.
     const verneint = Boolean(bedingung.negate) && bedingung.kind !== "state_changed_to";

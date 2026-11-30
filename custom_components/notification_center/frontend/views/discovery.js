@@ -7,11 +7,12 @@
  * darunter (Spezifikation 13, Konzept Abschnitt Discovery).
  */
 
-import { escapeHtml, typeLabel } from "../format.js";
+import { aktuellerZustand, geraeteklasse, zustandsName } from "../anzeige.js";
+import { bezug, escapeHtml, typeLabel } from "../format.js";
 import { raw } from "../html.js";
 import { t } from "../i18n.js";
 import { icon } from "../icons.js";
-import { bedingungsChips } from "./rules.js";
+import { bedingungsChips, beschreibung } from "./rules.js";
 
 /** Wie viele Typen als Schnellwahl erscheinen. */
 const SCHNELLWAHL = 6;
@@ -217,7 +218,11 @@ function nachBereich(entities) {
 }
 
 function entityZeile(eintrag, vorschlaege) {
-  const wert = [eintrag.state, eintrag.unit].filter((teil) => teil != null && teil !== "").join(" ");
+  // Wie Home Assistant den Wert zeigt ("Geschlossen", "22,4 °C"); kennt es
+  // die Entity nicht, der Rohwert des Backends samt Einheit.
+  const wert =
+    aktuellerZustand(eintrag.entity_id) ??
+    [eintrag.state, eintrag.unit].filter((teil) => teil != null && teil !== "").join(" ");
   const offen = Boolean(vorschlaege);
   const ziel = `data-entity="${escapeHtml(eintrag.entity_id)}" data-name="${escapeHtml(eintrag.name)}"`;
 
@@ -256,7 +261,10 @@ function ueberwacht(eintrag, ziel) {
         ? `${t("discovery.monitored")} · ${t("discovery.rules", { count: eintrag.rule_count })}`
         : t("discovery.monitoredNoRule")
     }</span>
-    <button class="link" data-action="show-rules" ${ziel}>${t("discovery.rulesButton")}</button>
+    <button class="link" data-action="show-rules" ${ziel}${bezug(
+      t("discovery.rulesButton"),
+      eintrag.name || eintrag.entity_id
+    )}>${t("discovery.rulesButton")}</button>
   `;
 }
 
@@ -269,12 +277,15 @@ function ueberwacht(eintrag, ziel) {
  */
 function unbeobachtet(eintrag, vorschlaege, ziel) {
   const offen = Boolean(vorschlaege);
+  const name = eintrag.name || eintrag.entity_id;
+  const knopfText = offen ? t("discovery.hideSuggestions") : t("discovery.viewSuggestions");
   const knopf =
     eintrag.has_suggestions || offen
       ? `<button class="btn special" data-action="show-suggestions"
-                 data-entity="${escapeHtml(eintrag.entity_id)}" aria-expanded="${offen}">${
-                   offen ? t("discovery.hideSuggestions") : t("discovery.viewSuggestions")
-                 }</button>`
+                 data-entity="${escapeHtml(eintrag.entity_id)}" aria-expanded="${offen}"${bezug(
+                   knopfText,
+                   name
+                 )}>${knopfText}</button>`
       : "";
 
   // Ist der Vorschlag offen, stehen beide Antworten darunter; die Zeile
@@ -282,7 +293,9 @@ function unbeobachtet(eintrag, vorschlaege, ziel) {
   const uebernehmen =
     offen && vorschlaege.length
       ? ""
-      : `<button class="btn" data-action="add-entity" ${ziel}>${t("common.adopt")}</button>`;
+      : `<button class="btn" data-action="add-entity" ${ziel}${bezug(t("common.adopt"), name)}>${t(
+          "common.adopt"
+        )}</button>`;
 
   return knopf + uebernehmen;
 }
@@ -303,6 +316,10 @@ function vorschlagsBlock(eintrag, vorschlaege) {
 
 function vorschlagZeile(eintrag, vorschlag) {
   const entityId = eintrag.entity_id;
+  // Fuer Screenreader: welcher Vorschlag welcher Entity gemeint ist.
+  const kontext = [eintrag.name || entityId, beschreibung({ ...vorschlag, entity_id: entityId })]
+    .filter(Boolean)
+    .join(", ");
   const dauer = vorschlag.duration_seconds
     ? `<span class="chip">${t("rules.chip.longer", {
         minutes: raw(`<strong>${Math.round(vorschlag.duration_seconds / 60)} min</strong>`),
@@ -313,31 +330,58 @@ function vorschlagZeile(eintrag, vorschlag) {
     <div class="suggestion" title="${escapeHtml(vorschlag.title || "")}">
       <div class="suggestion-head">
         ${vorschlag.type ? `<span class="pill ${escapeHtml(vorschlag.type)}">${escapeHtml(typeLabel(vorschlag.type))}</span>` : ""}
-        ${bedingungsChips({ ...vorschlag, entity_id: null })}${dauer}
+        ${bedingungsChips({ ...vorschlag, entity_id: null }, {}, entityId)}${dauer}
         ${vorschlag.uncertain ? `<span class="badge uncertain">${t("discovery.uncertain")}</span>` : ""}
       </div>
-      ${begruendung(vorschlag)}
+      ${begruendung(vorschlag, entityId)}
       <div class="footer-link">
         <button class="btn primary" data-action="accept-suggestion"
                 data-entity="${escapeHtml(entityId)}"
-                data-suggestion="${escapeHtml(vorschlag.key)}">${t("discovery.adoptWithRule")}</button>
+                data-suggestion="${escapeHtml(vorschlag.key)}"${bezug(
+                  t("discovery.adoptWithRule"),
+                  kontext
+                )}>${t("discovery.adoptWithRule")}</button>
         <!--
           Die zweite Antwort auf einen Vorschlag: die Entity will ich, die
           Regel nicht. Sie steht hier, wo die Entscheidung faellt.
         -->
         <button class="btn" data-action="add-entity"
                 data-entity="${escapeHtml(entityId)}"
-                data-name="${escapeHtml(eintrag.name)}">${t("discovery.adoptWithoutRule")}</button>
+                data-name="${escapeHtml(eintrag.name)}"${bezug(
+                  t("discovery.adoptWithoutRule"),
+                  kontext
+                )}>${t("discovery.adoptWithoutRule")}</button>
       </div>
     </div>
   `;
 }
 
 /** Die Begruendung als ein Satz unter den Bausteinen. */
-function begruendung(vorschlag) {
+function begruendung(vorschlag, entityId) {
   if (!vorschlag.reasons || !vorschlag.reasons.length) return "";
 
   return `<p class="why">${t("discovery.whyLead")} ${vorschlag.reasons
-    .map((grund) => `${escapeHtml(grund.label)}: ${escapeHtml(grund.value)}`)
+    .map((grund) => `${escapeHtml(grund.label)}: ${escapeHtml(grundWert(grund, entityId))}`)
     .join(" · ")}</p>`;
+}
+
+/**
+ * Der Wert eines Grundes, wo moeglich in den Worten von Home Assistant.
+ *
+ * Das Backend schickt zu Geraeteklasse, Domaene und Zustaenden den Rohwert
+ * mit (``raw``); den uebersetzt nur das Frontend. Ohne ``raw`` -- ein
+ * aelteres Backend -- bleibt sein Text.
+ */
+function grundWert(grund, entityId) {
+  if (grund.raw === undefined || grund.raw === null) return grund.value;
+  if (grund.kind === "device_class") return geraeteklasse(entityId, grund.raw);
+  if (grund.kind === "domain") {
+    const schluessel = `discovery.domain.${grund.raw}`;
+    const name = t(schluessel);
+    return name === schluessel ? grund.value : name;
+  }
+  if (grund.kind === "states" && Array.isArray(grund.raw)) {
+    return grund.raw.map((wert) => zustandsName(entityId, wert)).join(", ");
+  }
+  return grund.value;
 }

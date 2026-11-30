@@ -137,7 +137,21 @@ const hass = {
   // ?dunkel zeigt die dunkle Palette.
   themes: { darkMode: new URLSearchParams(location.search).has("dunkel") },
   areas: AREAS,
-  states: HASS_STATES,
+  // Dazu die Entities der Discovery mit ihrem Wert: Home Assistant kennt
+  // auch die, die das Notification Center noch nicht beobachtet.
+  states: {
+    ...HASS_STATES,
+    ...Object.fromEntries(
+      DISCOVER.entities.map((e) => [
+        e.entity_id,
+        {
+          entity_id: e.entity_id,
+          state: e.state,
+          attributes: { friendly_name: e.name, ...(e.unit ? { unit_of_measurement: e.unit } : {}) },
+        },
+      ])
+    ),
+  },
   connection: {
     async sendMessagePromise(nachricht) {
       const kommando = String(nachricht.type).replace(PREFIX, "");
@@ -162,6 +176,35 @@ const hass = {
       return () => protokoll.push({ kommando: "unsubscribe", nachricht: {} });
     },
   },
+};
+
+/*
+ * Wie Home Assistant Werte nennt -- im Kleinen nachgebaut, damit der
+ * Pruefstand "Offen" statt "on" zeigt. Die Woerter sind erfunden und nur so
+ * genau wie noetig: Fenster und Tueren sind offen oder geschlossen, ein
+ * Leckmelder nass oder trocken, alles andere an oder aus.
+ */
+const ZUSTANDSNAMEN = {
+  on: "An", off: "Aus", home: "Zuhause", not_home: "Abwesend",
+  heat: "Heizen", cool: "Kühlen", auto: "Automatisch",
+};
+const ATTRIBUTNAMEN = { temperature: "Temperatur", hvac_action: "Aktion" };
+const ATTRIBUTWERTE = { idle: "Untätig", heating: "Heizt", cooling: "Kühlt" };
+const GERAETEKLASSEN = { window: "Fenster", door: "Tür", humidity: "Feuchtigkeit", temperature: "Temperatur" };
+
+hass.formatEntityState = (stand, wert = stand.state) => {
+  const id = stand.entity_id || "";
+  if (/fenster|tuer/.test(id)) return { on: "Offen", off: "Geschlossen" }[wert] ?? wert;
+  if (/leck/.test(id)) return { on: "Nass", off: "Trocken" }[wert] ?? wert;
+  const einheit = stand.attributes?.unit_of_measurement;
+  if (einheit && wert === stand.state) return `${String(wert).replace(".", ",")} ${einheit}`;
+  return ZUSTANDSNAMEN[wert] ?? wert;
+};
+hass.formatEntityAttributeName = (_stand, name) => ATTRIBUTNAMEN[name] ?? name;
+hass.formatEntityAttributeValue = (_stand, _name, wert) => ATTRIBUTWERTE[wert] ?? wert;
+hass.localize = (schluessel) => {
+  const treffer = /^component\.\w+\.entity_component\.(\w+)\.name$/.exec(schluessel);
+  return (treffer && GERAETEKLASSEN[treffer[1]]) || "";
 };
 
 const panel = document.getElementById("panel");

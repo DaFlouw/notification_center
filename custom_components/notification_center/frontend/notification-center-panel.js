@@ -11,6 +11,7 @@
 
 import { MODULE_VERSION, api, backendZuAlt, versionsKonflikt } from "./api.js";
 import { escapeHtml } from "./html.js";
+import { setzeHass } from "./anzeige.js";
 import { t, waehleSprache } from "./i18n.js";
 import { icon } from "./icons.js";
 import { adoptStyles } from "./styles.js";
@@ -1229,6 +1230,8 @@ class NotificationCenterPanel extends HTMLElement {
     // Die Sprache vor jedem Zeichnen setzen: sie kann sich im laufenden
     // Betrieb aendern, wenn der Anwender sie in Home Assistant umstellt.
     waehleSprache(this.#hass);
+    // Zustaende und Attribute nennt das Panel so, wie Home Assistant sie nennt.
+    setzeHass(this.#hass);
     const fokus = this.#merkeFokus();
     const neuerFehler = Boolean(this.#fehler) && this.#fehler !== this.#fehlerGezeigt;
 

@@ -13,7 +13,8 @@
  * von der Sprache unabhaengig.
  */
 
-import { escapeHtml, typeLabel } from "../format.js";
+import { attributName as haAttributName, attributWert as haAttributWert } from "../anzeige.js";
+import { bezug, escapeHtml, typeLabel } from "../format.js";
 import { t } from "../i18n.js";
 import { icon } from "../icons.js";
 import { beschreibung } from "./rules.js";
@@ -153,7 +154,10 @@ function auswahlAusDatei(kandidaten, names) {
                       .join(" · ")
                   )}</span>
                 </span>
-                <button class="btn" data-action="choose-import-rule" data-index="${index}">${t(
+                <button class="btn" data-action="choose-import-rule" data-index="${index}"${bezug(
+                  t("transfer.take"),
+                  regel.message_template || names[regel.entity_id] || regel.entity_id
+                )}>${t(
                   "transfer.take"
                 )}</button>
               </li>
@@ -257,8 +261,9 @@ function ablauf(entwurf, umfeld) {
 function satz(bedingung, umfeld) {
   const kennung = bedingung.entity_id || "";
   const wer = kennung ? umfeld.names[kennung] || kennung : umfeld.name;
-  const attribut =
-    bedingung.value_source?.kind === "attribute" ? ` · ${bedingung.value_source.attribute}` : "";
+  const quelle = bedingung.value_source?.kind === "attribute" ? bedingung.value_source.attribute : null;
+  const entity = kennung || umfeld.entityId;
+  const attribut = quelle ? ` · ${haAttributName(entity, quelle)}` : "";
 
   if (bedingung.kind === "numeric") {
     const operator = OPERATOREN.includes(bedingung.operator)
@@ -275,7 +280,7 @@ function satz(bedingung, umfeld) {
         ? t("rules.describe.isNot")
         : t("rules.describe.is");
   const werte = (bedingung.states || []).map((wert) =>
-    attribut ? wert : zustandsName(kennung, wert, umfeld)
+    quelle ? haAttributWert(entity, quelle, wert) : zustandsName(kennung, wert, umfeld)
   );
   return `${wer}${attribut} ${verb} ${werte.length ? werte.join(t("rules.describe.or")) : "…"}`;
 }
@@ -301,7 +306,7 @@ function aktuellerWert(bedingung, umfeld) {
   const wert = rohwert(bedingung, umfeld);
   if (wert === null) return null;
   return bedingung.value_source?.kind === "attribute"
-    ? wert
+    ? haAttributWert(bedingung.entity_id || umfeld.entityId, bedingung.value_source.attribute, wert)
     : zustandsName(bedingung.entity_id || "", wert, umfeld);
 }
 
@@ -452,7 +457,11 @@ function bedingungsKarte(bedingung, index, umfeld) {
                        (attribut) =>
                          `<option value="${escapeHtml(attribut.name)}" ${
                            bedingung.value_source?.attribute === attribut.name ? "selected" : ""
-                         }>${escapeHtml(t("rules.attribute", { name: attribut.name }))}</option>`
+                         }>${escapeHtml(
+                           t("rules.attribute", {
+                             name: haAttributName(kennung || umfeld.entityId, attribut.name),
+                           })
+                         )}</option>`
                      )
                      .join("")}
                  </select>

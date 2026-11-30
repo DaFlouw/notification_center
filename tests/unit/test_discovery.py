@@ -370,6 +370,24 @@ def test_vorschlag_als_dict() -> None:
     assert daten["reasons"][0]["label"] == "Geraeteklasse"
 
 
+def test_begruendung_traegt_rohwert_zum_uebersetzen() -> None:
+    # Das Frontend nennt die Geraeteklasse mit den Worten von Home Assistant;
+    # dafuer braucht es den Rohwert, nicht nur den fertigen Text.
+    daten = build_suggestions(meta(device_class="smoke"))[0].to_dict()
+    grund = daten["reasons"][0]
+    assert grund["kind"] == "device_class"
+    assert grund["raw"] == "smoke"
+    assert grund["value"] == "smoke"
+
+
+def test_begruendung_ohne_rohwert_bleibt_wie_bisher() -> None:
+    # Gruende ohne etwas zu uebersetzen tragen weder ``kind`` noch ``raw``.
+    daten = build_suggestions(meta(device_class="smoke"))[0].to_dict()
+    for grund in daten["reasons"][1:]:
+        if grund.get("kind") is None:
+            assert "raw" not in grund
+
+
 # -- Seltene Zustaende ------------------------------------------------------
 
 

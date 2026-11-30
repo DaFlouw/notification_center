@@ -1496,6 +1496,37 @@ const FAELLE = [
       window.scrollTo(0, 0);
     },
   },
+  {
+    id: "L86",
+    titel: "Zustände und Attribute stehen da, wie Home Assistant sie nennt",
+    async fn() {
+      await seite("rules");
+      const text = window.__text();
+      pruefe(text.includes("Zustand ist Offen"), "der Zustand der Haustür steht roh da");
+      pruefe(text.includes("Aktion ist nicht Untätig oder Heizt"), "Attribut und Werte stehen roh da");
+      pruefe(!/Zustand ist on\b/.test(text), "es steht noch »Zustand ist on« da");
+
+      await seite("discovery");
+      pruefe(window.__text().includes("Geschlossen"), "der Wert des Badfensters steht roh da");
+    },
+  },
+  {
+    id: "L87",
+    titel: "Gleichlautende Knöpfe nennen für Screenreader, worauf sie wirken",
+    async fn() {
+      await seite("dashboard");
+      const namen = [...SR().querySelectorAll('[data-action="deactivate-event"]')].map((k) =>
+        k.getAttribute("aria-label")
+      );
+      pruefe(namen.length > 1, "zu wenige Knöpfe zum Vergleichen");
+      pruefe(namen.every((n) => n && n.startsWith("Deaktivieren: ")), "der sichtbare Text steht nicht vorn");
+      pruefe(new Set(namen).size === namen.length, "zwei Knöpfe heißen gleich");
+
+      await seite("rules");
+      const loeschen = element('.rule [data-action="delete-rule"]').getAttribute("aria-label") || "";
+      pruefe(loeschen.startsWith("Löschen: "), `Löschen ohne Bezug: ${loeschen}`);
+    },
+  },
 ];
 
 /**

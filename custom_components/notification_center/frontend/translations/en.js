@@ -33,6 +33,7 @@ export default {
   "nav.rules": "Rules",
   "nav.discovery": "Discovery",
   "nav.countLabel": "{page}, {count}",
+  "a11y.withContext": "{action}: {context}",
 
   // -- Dashboard ------------------------------------------------------
   "dashboard.quiet": "All quiet",

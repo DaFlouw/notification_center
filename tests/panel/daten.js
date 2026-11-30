@@ -172,7 +172,7 @@ export const GET_SUGGESTIONS = {
       duration_seconds: 900,
       message_template: "{name} steht offen",
       reasons: [
-        { label: "Geräteklasse", value: "window" },
+        { label: "Geräteklasse", value: "window", kind: "device_class", raw: "window" },
         { label: "Grundlage", value: "allgemein übliche Schwelle" },
       ],
     },
