@@ -819,6 +819,8 @@ sheet.replaceSync(`
   }
 
   .editor-head h2 { font-size: 24px; }
+  .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+  .crumb-sep { color: var(--nc-faint); }
 
   .step { display: flex; align-items: center; gap: 12px; }
 
@@ -1010,10 +1012,60 @@ sheet.replaceSync(`
     .bar-bottom { flex-wrap: wrap; }
   }
 
+  /*
+   * Handy. Die vier Reiter teilen sich die volle Breite; ihre Zahl wandert
+   * als kleines Abzeichen an die obere Ecke, statt den Reiter zu verbreitern
+   * -- so passt alles in eine Zeile und nichts bricht um. Die Kacheln
+   * stehen zu zweit und kompakt, damit die erste Meldung noch auf den
+   * ersten Bildschirm kommt. Die Status-Umschalter der Discovery bilden ein
+   * Raster, die Anzahl steht in einer eigenen Zeile darunter.
+   */
   @media (max-width: 600px) {
-    header { padding: 16px 16px 0; }
+    header { padding: 16px 16px 0; gap: 12px; }
     main { padding: 16px 16px 24px; }
-    nav button { padding: 0 12px; }
+
+    nav {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      width: 100%;
+      border-radius: 18px;
+    }
+    nav button {
+      position: relative;
+      justify-content: center;
+      min-width: 0;
+      padding: 0 4px;
+      border-radius: 14px;
+      font-size: 13px;
+    }
+    nav button .count {
+      position: absolute;
+      top: -5px;
+      right: 2px;
+      padding: 0 6px;
+      font-size: 11px;
+      line-height: 17px;
+      box-shadow: 0 0 0 2px var(--nc-nav);
+    }
+
+    .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .tile { gap: 8px; padding: 14px; }
+    .tile.neutral { padding: 15px; }
+    .tile.neutral[aria-pressed="true"] { padding: 14px; }
+    .tile-label { font-size: 13px; }
+    .tile-value { font-size: 30px; }
+    .tile .icon-chip { width: 28px; height: 28px; border-radius: 9px; }
+    .tile .icon-chip svg { width: 16px; height: 16px; }
+    /* Der Verweis "Historie" passt nicht neben die Beschriftung; die ganze
+       Kachel fuehrt ohnehin dorthin. */
+    .tile.neutral .tile-top .link { display: none; }
+    .tile.neutral .tile-label::after { content: " →"; color: var(--nc-link); }
+
+    .bar-side .segmented { display: flex; width: 100%; }
+    .bar-side .segmented > button { flex: 1 1 0; justify-content: center; }
+    .bar-side .segmented.status { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-radius: 22px; }
+    .bar-side .segmented > button { padding: 0 8px; }
+    .bar-meta { flex-basis: 100%; }
   }
 `);
 

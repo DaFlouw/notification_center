@@ -195,6 +195,10 @@ const HMI_FAELLE = MASSE.map((punkt) => ({
   id: punkt.id,
   titel: `Konzept: ${punkt.was} (${punkt.seite})`,
   async fn() {
+    // Die Masse des Konzepts gelten fuer den Desktop. Auf dem Handy weicht
+    // die Gestaltung mit Absicht ab (kompakte Kacheln, Reiter als Raster);
+    // dort prueft L94 den Aufbau.
+    if (matchMedia("(max-width: 760px)").matches) return;
     await zurAnsicht(punkt.seite);
     const hass = P().hass;
     try {
@@ -1412,6 +1416,98 @@ const FAELLE = [
     },
   },
 
+  // -- Editor: Weg zur Entity -------------------------------------------------
+  {
+    id: "L90",
+    titel: "Aus dem Editor fuehrt der Name der Entity auf ihre Seite, ohne Rueckfrage",
+    async fn() {
+      await oeffneEditor();
+      window.__dialoge.length = 0;
+      await klick('[data-action="show-entity"]');
+      await bisSichtbar('[data-action="new-rule"]');
+      pruefe(!SR().querySelector('[data-action="save-rule"]'), "der Editor ist noch offen");
+      gleich(window.__dialoge.length, 0, "Rueckfragen bei unveraendertem Entwurf");
+    },
+  },
+  {
+    id: "L91",
+    titel: "Mit ungespeicherten Aenderungen fragt der Weg zur Entity nach",
+    async fn() {
+      await oeffneEditor();
+      await tippe('[data-rule-field="message"]', "Geaenderter Text");
+      window.__dialoge.length = 0;
+      window.__confirmAntwort = false;
+      await klick('[data-action="show-entity"]');
+      pruefe(window.__dialoge.some((d) => d.art === "confirm"), "es wurde nicht nachgefragt");
+      pruefe(SR().querySelector('[data-action="save-rule"]'), "trotz Abbruch verlassen");
+      window.__confirmAntwort = true;
+      await klick('[data-action="show-entity"]');
+      await bisSichtbar('[data-action="new-rule"]');
+    },
+  },
+  {
+    id: "L92",
+    titel: "Auch 'Alle Regeln' fragt bei ungespeicherten Aenderungen nach",
+    async fn() {
+      await oeffneEditor();
+      await tippe('[data-rule-field="message"]', "Noch ein Text");
+      window.__dialoge.length = 0;
+      window.__confirmAntwort = false;
+      await klick('[data-action="back-to-rules"]');
+      pruefe(window.__dialoge.some((d) => d.art === "confirm"), "es wurde nicht nachgefragt");
+      pruefe(SR().querySelector('[data-action="save-rule"]'), "trotz Abbruch verlassen");
+      window.__confirmAntwort = true;
+      await klick('[data-action="cancel-rule"]');
+    },
+  },
+
+  // -- Discovery: Umfang aus den Einstellungen -------------------------------
+  {
+    id: "L93",
+    titel: "Die Discovery nennt, was die Einstellungen ausblenden, und fuehrt dorthin",
+    async fn() {
+      await seite("discovery");
+      const hinweis = element(".excluded-note");
+      pruefe(hinweis.textContent.includes("23"), `Hinweis lautet "${hinweis.textContent.trim()}"`);
+      pruefe(hinweis.querySelector('[data-action="open-integration"]'), "kein Weg zu den Einstellungen");
+      pruefe(!element(".filterbar").textContent.includes("23 "), "der Hinweis steht in der Filterleiste");
+    },
+  },
+
+  // -- Handy -------------------------------------------------------------------
+  {
+    id: "L94",
+    titel: "Handy: Reiter in einer Zeile, Kacheln zu zweit, Umschalter als Raster",
+    async fn() {
+      // Nur bei Handybreite aussagekraeftig; der Pruefstand laeuft dafuer
+      // ein zweites Mal mit 375 px (siehe SYSTEMTESTS.md).
+      if (!matchMedia("(max-width: 600px)").matches) return;
+
+      await seite("dashboard");
+      const reiter = [...SR().querySelectorAll("nav button")].map((b) => b.getBoundingClientRect());
+      pruefe(new Set(reiter.map((r) => Math.round(r.top))).size === 1, "Reiter brechen um");
+      pruefe(
+        Math.max(...reiter.map((r) => r.width)) - Math.min(...reiter.map((r) => r.width)) < 2,
+        "Reiter sind nicht gleich breit"
+      );
+      pruefe(SR().querySelector("nav .count"), "die Zahlen an den Reitern fehlen");
+
+      const kacheln = [...SR().querySelectorAll(".tile")].map((k) => k.getBoundingClientRect());
+      gleich(new Set(kacheln.map((k) => Math.round(k.top))).size, 2, "Kachelreihen");
+      pruefe(kacheln[0].height < 110, `Kachel ${Math.round(kacheln[0].height)} px hoch`);
+
+      await seite("discovery");
+      const knoepfe = [...SR().querySelectorAll(".segmented.status button")].map((b) =>
+        b.getBoundingClientRect()
+      );
+      gleich(new Set(knoepfe.map((b) => Math.round(b.left))).size, 2, "Spalten der Umschalter");
+      const meta = element(".bar-meta").getBoundingClientRect();
+      const pillen = [...SR().querySelectorAll(".bar-filters > *")].map((p) => p.getBoundingClientRect());
+      pruefe(meta.top >= Math.max(...pillen.map((p) => p.bottom)) - 1, "Anzahl steht zwischen den Pillen");
+      pruefe(document.documentElement.scrollWidth <= innerWidth, "die Seite laeuft seitlich ueber");
+    },
+  },
+
   // -- Deaktivieren -------------------------------------------------------
   {
     id: "L56",
@@ -1487,7 +1583,8 @@ const FAELLE = [
       pruefe(fehler, "keine Fehlermeldung");
       pruefe(fehler.getAttribute("role") === "alert", "die Meldung wird nicht angesagt");
       const oben = fehler.getBoundingClientRect().top;
-      pruefe(oben >= 0 && oben < window.innerHeight, `die Meldung liegt ausserhalb des Bildes (${Math.round(oben)} px)`);
+      // Ein Rest unter einem Pixel ist Rundung, kein Versatz.
+      pruefe(oben >= -1 && oben < window.innerHeight, `die Meldung liegt ausserhalb des Bildes (${Math.round(oben)} px)`);
 
       // Beim naechsten Zeichnen kommt dieselbe Meldung nicht noch einmal.
       await klick('[data-action="set-rule-group"][data-value="type"]');

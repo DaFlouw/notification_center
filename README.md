@@ -375,6 +375,18 @@ Through *Configure* on the integration:
 | **Type of the system messages** | Information, Warning, Alarm | How urgent they appear |
 | **Paused** | on / off | While paused, no new notifications appear |
 
+The collapsible section **Discovery** limits what the Discovery page offers:
+
+| Setting | Default | Meaning |
+|---------|---------|---------|
+| **Offered types** | all | Only these types appear; types added by a later update are offered automatically |
+| **Hide areas** | none | Also applies to entities that only get their area from their device |
+| **Hide entities** | none | Individual entities that should never be offered |
+| **Hide entities hidden in Home Assistant** | on | What you hid in Home Assistant stays hidden here too |
+| **Hide diagnostic and configuration entities** | off | Off by default: battery levels are often diagnostic entities |
+
+Entities that are already monitored always stay visible. When the settings hide something, the Discovery page says so below the list, with a link to the settings.
+
 Both retention limits apply at the same time. Active notifications are never removed.
 
 While paused, running notifications stay untouched; on resume the current states are evaluated again. Everything is covered by the Home Assistant backup; there is deliberately no backup of its own.

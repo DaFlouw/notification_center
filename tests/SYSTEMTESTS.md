@@ -303,6 +303,15 @@ loeschen` und `Entfernen` duerfen dabei folgenlos ausgeloest werden.
 | L82 | Das Loeschkreuz der Historie steht abgesetzt von *Wieder aktivieren* und erscheint erst unter dem Zeiger |
 | L83 | Die gewaehlte Kachel traegt einen Ring, die anderen treten zurueck |
 | L84 | Seiten- und Filterwechsel blenden ein, Live-Aktualisierungen nicht |
+| L90 | Aus dem Editor fuehrt der Name der Entity auf ihre Seite, ohne Rueckfrage |
+| L91 | Mit ungespeicherten Aenderungen fragt der Weg zur Entity nach |
+| L92 | Auch *Alle Regeln* fragt bei ungespeicherten Aenderungen nach |
+| L93 | Die Discovery nennt, was die Einstellungen ausblenden, und fuehrt dorthin |
+| L94 | Handy: Reiter in einer Zeile, Kacheln zu zweit, Umschalter als Raster |
+
+**Der Pruefstand laeuft zweimal:** einmal bei Desktopbreite (1280 px) und
+einmal bei Handybreite (375 px). L94 sagt nur bei Handybreite etwas aus; die
+Messpunkte H… gelten fuer den Desktop und werden bei Handybreite uebergangen.
 
 **L46 gehoert an die Anlage.** Der Pruefstand zeigt, *was* die Oberflaeche
 abschickt; ob das Backend es annimmt, zeigt nur die laufende Instanz. Die in

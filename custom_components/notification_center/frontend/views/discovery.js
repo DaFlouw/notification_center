@@ -44,7 +44,7 @@ export function renderDiscovery(state) {
         </label>
 
         <div class="bar-side">
-        <div class="segmented" role="group" aria-label="${t("discovery.statusLabel")}">
+        <div class="segmented status" role="group" aria-label="${t("discovery.statusLabel")}">
           ${STATUS.filter(
             // Ein Umschalter, hinter dem nichts steht, ist nur Laerm. Die
             // gewaehlte Ansicht bleibt stehen, auch wenn sie sich leert --
@@ -104,6 +104,24 @@ export function renderDiscovery(state) {
     }
 
     ${weitere(entities.length, statusCounts[status])}
+    ${loading ? "" : ausgeblendet(statusCounts.excluded)}
+  `;
+}
+
+/**
+ * Was die Einstellungen der Integration gerade verbergen -- als leiser
+ * Verweis dorthin. Ohne ihn suchte man eine ausgeblendete Entity vergeblich
+ * und wuesste nicht, warum.
+ */
+function ausgeblendet(anzahl) {
+  if (!anzahl) return "";
+  // Unter der Liste, nicht in der Filterleiste: dort machte der Zusatz die
+  // Pillenzeile breiter, sie brach um, und die Leiste sprang (L69).
+  return `
+    <div class="footer-link center excluded-note">
+      <span class="row-sub">${t("discovery.excluded", { count: anzahl })}</span>
+      <button class="btn quiet" data-action="open-integration">${t("discovery.excludedLink")}</button>
+    </div>
   `;
 }
 

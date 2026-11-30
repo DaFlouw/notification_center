@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.entity import EntityCategory
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.notification_center.coordinator import NotificationCenterRuntime
@@ -514,3 +515,102 @@ async def test_ein_durchlauf_liefert_dieselben_zahlen_wie_die_einzelabfragen(
     assert typen == runtime.discovery.domain_counts("wz")
     assert zaehler == runtime.discovery.status_counts(domain="sensor", search="wz")
     assert treffer == runtime.discovery.discover_entities(search="wz", domain="sensor", limit=50)
+
+
+# -- Umfang aus den Einstellungen --------------------------------------------
+
+
+async def test_ausgeblendeter_typ_erscheint_nicht_und_wird_gezaehlt(
+    hass: HomeAssistant, runtime
+) -> None:
+    runtime.config.settings.discovery_excluded_domains = ["binary_sensor"]
+
+    treffer, typen, zaehler = runtime.discovery.discover(limit=500)
+
+    assert FENSTER not in {e["entity_id"] for e in treffer}
+    assert "binary_sensor" not in typen
+    assert zaehler["excluded"] >= 1
+
+
+async def test_ueberwachte_bleiben_trotz_ausblendung_sichtbar(hass: HomeAssistant, runtime) -> None:
+    """Sonst liesse sich eine Entity mit Regeln in der Discovery nicht mehr finden."""
+    runtime.config.add_entity(WatchedEntity(entity_id=FENSTER))
+    runtime.config.settings.discovery_excluded_domains = ["binary_sensor"]
+    runtime.config.settings.discovery_excluded_entities = [FENSTER]
+
+    treffer = runtime.discovery.discover_entities(limit=500)
+    assert FENSTER in {e["entity_id"] for e in treffer}
+
+
+async def test_einzelne_entity_laesst_sich_ausblenden(hass: HomeAssistant, runtime) -> None:
+    runtime.config.settings.discovery_excluded_entities = [WASCHMASCHINE]
+
+    assert runtime.discovery.discover_entities(search="waschmaschine") == []
+    assert runtime.discovery.status_counts(search="waschmaschine")["excluded"] == 1
+
+
+async def test_versteckte_und_diagnose_entities(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    laufzeit = config_entry.runtime_data
+
+    registry = er.async_get(hass)
+    versteckt = registry.async_get_or_create(
+        "sensor",
+        "demo",
+        "versteckt",
+        config_entry=config_entry,
+        hidden_by=er.RegistryEntryHider.USER,
+    )
+    diagnose = registry.async_get_or_create(
+        "sensor",
+        "demo",
+        "signal",
+        config_entry=config_entry,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    )
+    hass.states.async_set(versteckt.entity_id, "1")
+    hass.states.async_set(diagnose.entity_id, "-60")
+    await hass.async_block_till_done()
+
+    def gefunden() -> set[str]:
+        return {e["entity_id"] for e in laufzeit.discovery.discover_entities(limit=500)}
+
+    # Vorgabe: Verstecktes fehlt, Diagnose bleibt -- Batteriestaende sind oft Diagnose.
+    assert versteckt.entity_id not in gefunden()
+    assert diagnose.entity_id in gefunden()
+
+    laufzeit.config.settings.discovery_skip_hidden = False
+    laufzeit.config.settings.discovery_skip_categorized = True
+    assert versteckt.entity_id in gefunden()
+    assert diagnose.entity_id not in gefunden()
+
+
+async def test_bereich_wird_auch_ueber_das_geraet_ausgeblendet(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    laufzeit = config_entry.runtime_data
+
+    bereich = ar.async_get(hass).async_create("Abstellraum")
+    geraet = dr.async_get(hass).async_get_or_create(
+        config_entry_id=config_entry.entry_id,
+        identifiers={("demo", "trockner")},
+        name="Trockner",
+    )
+    dr.async_get(hass).async_update_device(geraet.id, area_id=bereich.id)
+    eintrag = er.async_get(hass).async_get_or_create(
+        "sensor", "demo", "trockner_status", device_id=geraet.id, config_entry=config_entry
+    )
+    hass.states.async_set(eintrag.entity_id, "idle")
+    await hass.async_block_till_done()
+
+    laufzeit.config.settings.discovery_excluded_areas = [bereich.id]
+    treffer = laufzeit.discovery.discover_entities(limit=500)
+    assert eintrag.entity_id not in {e["entity_id"] for e in treffer}
+    assert laufzeit.discovery.get_device_suggestions(geraet.id)["entities"] == []

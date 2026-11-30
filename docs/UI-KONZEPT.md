@@ -160,13 +160,22 @@ bleibt in beiden Modi weiß.
 Links Marke und Name, rechts die vier Reiter als Pillen in einer Schiene. Der
 gewählte Reiter ist gefüllt. Dashboard und Regeln tragen ihre Zahl.
 
+Auf dem Handy (bis 600 px) steht die Schiene unter der Marke und teilt die
+volle Breite in vier gleiche Reiter. Die Zahl wird dort zum kleinen Abzeichen
+an der oberen Ecke des Reiters, statt ihn zu verbreitern – so passt alles in
+eine Zeile, und nichts bricht um.
+
 ### 5.2 Dashboard
 
 Vier Kacheln: Alarme, Warnungen, Infos, Ereignisse heute. Die ersten drei sind
 zugleich Filter – ein Klick zeigt nur diese Dringlichkeit, ein zweiter hebt
 ihn auf. Damit man ihnen das ansieht, heben sie sich beim Überfahren leicht an;
 die gewählte trägt Rahmen und Ring in ihrer Farbe, die übrigen treten blass
-zurück. Die vierte führt in die Historie von heute. Darunter je
+zurück. Die vierte führt in die Historie von heute. Auf dem Handy stehen die
+Kacheln zu zweit und kompakt (Zahl 30 px, Symbolfeld 28 px); der Verweis
+»Historie« entfällt dort zugunsten eines Pfeils hinter »Ereignisse heute«, weil
+die ganze Kachel ohnehin dorthin führt. So kommt die erste Meldung noch auf den
+ersten Bildschirm. Darunter je
 Dringlichkeit eine Karte mit den laufenden Meldungen: Symbol, Text, Ort und
 Beginn, Dauer, »Deaktivieren«.
 
@@ -229,8 +238,11 @@ erstellen«, »Entity ersetzen« und, abgesetzt rechts, »Entity entfernen«.
 
 ### 5.5 Regel-Editor
 
-Eine eigene Seite, kein Formular unter der Liste. Oben »← Alle Regeln«, der
-Titel »Regel für …« mit der Kennung, rechts »Abbrechen« und »Speichern«.
+Eine eigene Seite, kein Formular unter der Liste. Oben ein Pfad
+»← Alle Regeln › *Entity*«, der Titel »Regel für …« mit der Kennung, rechts
+»Abbrechen« und »Speichern«. Der Name der Entity im Pfad führt auf ihre Seite:
+alle ihre Regeln, »Entity ersetzen« und »Entfernen«. Trägt der Entwurf
+ungespeicherte Änderungen, fragen beide Verweise vorher nach.
 
 1. **So arbeitet die Regel** – der Ablauf als Bild, von links nach rechts:
    die Bedingungen (jede mit einem Punkt – grün, wenn sie jetzt gilt – und dem
@@ -318,6 +330,18 @@ dieser Vorschlag: …« und die zwei Antworten »Mit dieser Regel übernehmen«
 Geladen werden fünfzig Treffer. Kennt das Backend mehr, steht am Ende
 »n von m« und »Weitere laden«; jeder Klick holt fünfzig dazu, jeder Wechsel
 von Suche, Status oder Typ beginnt wieder bei fünfzig.
+
+Was die Discovery überhaupt anbietet, lässt sich in den Einstellungen der
+Integration eingrenzen (Abschnitt »Discovery«): nach Typ, nach Bereich, einzeln
+und nach den Kennzeichen von Home Assistant (versteckt, Diagnose/Konfiguration).
+Bereits überwachte Entities zeigt sie immer. Blendet die Einstellung gerade
+etwas aus, steht unter der Liste leise »n Entities sind in den Einstellungen
+ausgeblendet« mit dem Verweis »Einstellungen öffnen« – unter der Liste und
+nicht in der Filterleiste, damit diese beim Wechsel nicht springt.
+
+Auf dem Handy bilden die Status-Umschalter ein Raster aus zwei Spalten, und
+»n von m« steht in einer eigenen Zeile unter den Typ-Pillen statt zwischen
+ihnen.
 
 ## 6 Dunkelmodus
 
