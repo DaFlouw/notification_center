@@ -10,7 +10,7 @@
  * sie, und wer sie nicht sucht, wird nicht behelligt.
  */
 
-import { categoryLabel, escapeHtml, eventDuration, formatTime, sourceBadge } from "../format.js";
+import { bezug, categoryLabel, escapeHtml, eventDuration, formatTime, sourceBadge } from "../format.js";
 import { t } from "../i18n.js";
 import { icon } from "../icons.js";
 
@@ -131,7 +131,10 @@ function zeile(event, areas, locale) {
       -->
       <button class="btn" data-action="deactivate-event"
               data-event="${escapeHtml(event.event_id)}"
-              title="${t("dashboard.deactivateHint")}">${t("dashboard.deactivate")}</button>
+              title="${t("dashboard.deactivateHint")}"${bezug(
+                t("dashboard.deactivate"),
+                event.message
+              )}>${t("dashboard.deactivate")}</button>
     </li>
   `;
 }

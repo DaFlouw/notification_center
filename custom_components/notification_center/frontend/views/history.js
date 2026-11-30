@@ -7,7 +7,7 @@
  * geschoben (Spezifikation 34).
  */
 
-import { escapeHtml, eventDuration, formatTime, sourceBadge, typeLabel } from "../format.js";
+import { bezug, escapeHtml, eventDuration, formatTime, sourceBadge, typeLabel } from "../format.js";
 import { t } from "../i18n.js";
 import { icon } from "../icons.js";
 
@@ -193,7 +193,10 @@ function zeile(event, bereichsnamen, locale) {
         deaktiviert(event)
           ? `<button class="btn soft" data-action="reactivate-event"
                      data-event="${escapeHtml(event.event_id)}"
-                     title="${t("history.reactivateHint")}">${t("history.reactivate")}</button>`
+                     title="${t("history.reactivateHint")}"${bezug(
+                       t("history.reactivate"),
+                       event.message
+                     )}>${t("history.reactivate")}</button>`
           : ""
       }
       <!-- Dauer und "aktiv" stehen in einer Spalte, bei jeder Zeile an derselben
@@ -207,7 +210,10 @@ function zeile(event, bereichsnamen, locale) {
         event.active
           ? `<span class="delete-slot" aria-hidden="true"></span>`
           : `<button class="icon-btn delete" data-action="delete-event" data-event="${escapeHtml(event.event_id)}"
-                     title="${t("history.deleteEntry")}" aria-label="${t("history.deleteEntry")}">${icon("close", 18)}</button>`
+                     title="${t("history.deleteEntry")}"${
+                       bezug(t("history.deleteEntry"), event.message) ||
+                       ` aria-label="${t("history.deleteEntry")}"`
+                     }>${icon("close", 18)}</button>`
       }
     </li>
   `;

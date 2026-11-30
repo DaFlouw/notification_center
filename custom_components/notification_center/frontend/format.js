@@ -5,7 +5,7 @@
  * Home Assistant an die Oberflaeche durchreicht (Spezifikation 36).
  */
 
-import { escapeHtml } from "./html.js";
+import { escapeHtml, raw } from "./html.js";
 import { t } from "./i18n.js";
 
 // Weiterhin von hier aus verfuegbar: die Ansichten holen sich das Maskieren
@@ -99,3 +99,16 @@ export function eventDuration(event) {
 }
 
 /** Schuetzt vor HTML-Einschleusung aus Meldungstexten. */
+
+/**
+ * Der Name eines Knopfs fuer Screenreader, mit dem, worauf er wirkt.
+ *
+ * Eine Liste mit acht Mal "Deaktivieren" ist mit Augen klar -- die Zeile
+ * steht daneben --, vorgelesen aber nicht. Der sichtbare Text steht vorn,
+ * damit Sprachsteuerung ("klicke Deaktivieren") ihn weiter findet.
+ * Liefert das ganze Attribut samt fuehrendem Leerzeichen, oder nichts.
+ */
+export function bezug(aktion, kontext) {
+  if (!kontext) return "";
+  return ` aria-label="${t("a11y.withContext", { action: raw(aktion), context: kontext })}"`;
+}

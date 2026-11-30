@@ -89,9 +89,20 @@ class Reason:
 
     label: str
     value: str
+    #: Was der Wert ist, wenn das Frontend ihn selbst benennen kann:
+    #: ``device_class``, ``domain`` oder ``states``. Dazu ``raw``, der Rohwert.
+    #: Uebersetzen kann ihn nur das Frontend -- "window" heisst "Fenster" erst
+    #: in der Sprache und mit den Texten von Home Assistant. ``value`` bleibt
+    #: der Text fuer alle, die ``raw`` nicht kennen.
+    kind: str | None = None
+    raw: str | tuple[str, ...] | None = None
 
-    def to_dict(self) -> dict[str, str]:
-        return {"label": self.label, "value": self.value}
+    def to_dict(self) -> dict[str, Any]:
+        daten: dict[str, Any] = {"label": self.label, "value": self.value}
+        if self.kind is not None and self.raw is not None:
+            daten["kind"] = self.kind
+            daten["raw"] = list(self.raw) if isinstance(self.raw, tuple) else self.raw
+        return daten
 
 
 @dataclass(frozen=True, slots=True)
@@ -299,7 +310,12 @@ def _on_off_suggestions(metadata: EntityMetadata, sprache: str) -> list[Suggesti
             states=(zustand,),
             message_template=f"{{name}}: {beschriftung}",
             reasons=(
-                Reason(text(sprache, "reason.domain"), metadata.domain),
+                Reason(
+                    text(sprache, "reason.domain"),
+                    metadata.domain,
+                    kind="domain",
+                    raw=metadata.domain,
+                ),
                 Reason(text(sprache, "reason.basis"), text(sprache, "reason.fixedStates")),
             ),
         )
@@ -502,7 +518,12 @@ def _state_suggestions(
             message_template="{name}: {state}",
             reasons=(
                 _historie(sprache, analysis_days),
-                Reason(text(sprache, "reason.observedStates"), ", ".join(profile.distinct_states)),
+                Reason(
+                    text(sprache, "reason.observedStates"),
+                    ", ".join(profile.distinct_states),
+                    kind="states",
+                    raw=tuple(profile.distinct_states),
+                ),
                 Reason(
                     text(sprache, "reason.share"),
                     text(
@@ -537,7 +558,10 @@ def _beschriftung(metadata: EntityMetadata, sprache: str) -> str:
 
 def _geraeteklasse(sprache: str, device_class: str | None) -> Reason:
     return Reason(
-        text(sprache, "reason.deviceClass"), device_class or text(sprache, "reason.unknown")
+        text(sprache, "reason.deviceClass"),
+        device_class or text(sprache, "reason.unknown"),
+        kind="device_class" if device_class else None,
+        raw=device_class,
     )
 
 

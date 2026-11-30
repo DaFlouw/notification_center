@@ -137,6 +137,14 @@ bleibt in beiden Modi weiß.
   Knöpfe (`control`): bei einem leeren Feld ist der Rahmen das Einzige, was es
   als Feld zeigt, und braucht 3:1.
 - **Symbole** – Leuchte für Alarm, Dreieck für Warnung, Kreis mit i für Info.
+- **Werte aus Home Assistant** – Zustände, Attribute und Geräteklassen stehen
+  so da, wie Home Assistant sie nennt: »Zustand ist Offen«, »Aktion ist
+  Heizt«, »Geräteklasse: Fenster«. Gespeichert bleibt der Rohwert; kennt Home
+  Assistant die Entity nicht, steht er so da.
+- **Knopfnamen** – ein Knopf, der in einer Liste mehrfach vorkommt
+  (»Deaktivieren«, »Bearbeiten«, »Übernehmen«), nennt Screenreadern, worauf
+  er wirkt: »Deaktivieren: Wasser in der Waschküche«. Der sichtbare Text steht
+  vorn.
 - **Fehler** – erscheinen oben über dem Inhalt, werden einmal angesagt
   (`role="alert"`) und ins Bild geholt, wenn die Aktion weiter unten lag.
 - **Bewegung** – sparsam und kurz, 150 ms. Seiten- und Filterwechsel blenden

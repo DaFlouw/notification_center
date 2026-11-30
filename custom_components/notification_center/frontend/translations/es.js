@@ -32,6 +32,7 @@ export default {
   "nav.rules": "Reglas",
   "nav.discovery": "Descubrimiento",
   "nav.countLabel": "{page}, {count}",
+  "a11y.withContext": "{action}: {context}",
 
   // -- Panel ----------------------------------------------------------
   "dashboard.quiet": "Todo tranquilo",
