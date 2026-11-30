@@ -39,6 +39,7 @@ from .analyzer import (
 from .states import available_states
 from .suggestions import Confidence, EntityMetadata, Suggestion, build_suggestions
 from .texte import sprache_von
+from .umfang import Umfang
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -176,13 +177,21 @@ class DiscoveryEngine:
         regeln = Counter(regel.entity_id for regel in self._config.rules.values())
 
         typen: dict[str, int] = {}
-        zaehler = {"all": 0, "monitored": 0, "without_rule": 0, "suggested": 0}
+        zaehler = {"all": 0, "monitored": 0, "without_rule": 0, "suggested": 0, "excluded": 0}
         kandidaten: list[State] = []
+        umfang = self.umfang()
 
         for state in self._hass.states.async_all():
             if state.domain not in SUPPORTED_DOMAINS:
                 continue
             if begriff and begriff not in f"{state.entity_id} {state.name}".lower():
+                continue
+            # Ausgeblendet wird nur, was nicht schon ueberwacht wird. Gezaehlt
+            # wird es trotzdem, damit das Panel sagen kann, dass und wie viel
+            # die Einstellungen gerade verbergen.
+            if state.entity_id not in ueberwacht and not self._im_umfang(state, umfang):
+                if not domain or state.domain == domain:
+                    zaehler["excluded"] += 1
                 continue
             typen[state.domain] = typen.get(state.domain, 0) + 1
             if domain and state.domain != domain:
@@ -216,6 +225,38 @@ class DiscoveryEngine:
             self._describe(state, regeln=regeln[state.entity_id]) for state in kandidaten[:limit]
         ]
         return treffer, typen, zaehler
+
+    def umfang(self) -> Umfang:
+        """Die Eingrenzung aus den Einstellungen, fuer einen Durchlauf."""
+        settings = self._config.settings
+        return Umfang.aus(
+            domaenen=settings.discovery_excluded_domains,
+            entities=settings.discovery_excluded_entities,
+            bereiche=settings.discovery_excluded_areas,
+            versteckte_auslassen=settings.discovery_skip_hidden,
+            kategorisierte_auslassen=settings.discovery_skip_categorized,
+        )
+
+    def _im_umfang(self, state: State, umfang: Umfang) -> bool:
+        """Ob die Discovery eine noch nicht ueberwachte Entity anbietet."""
+        if not umfang.grenzt_ein:
+            return True
+
+        eintrag = er.async_get(self._hass).async_get(state.entity_id)
+        bereich = None
+        if umfang.braucht_bereich and eintrag is not None:
+            bereich = eintrag.area_id
+            if bereich is None and eintrag.device_id is not None:
+                geraet = dr.async_get(self._hass).async_get(eintrag.device_id)
+                bereich = geraet.area_id if geraet else None
+
+        return umfang.zugelassen(
+            entity_id=state.entity_id,
+            domain=state.domain,
+            versteckt=bool(eintrag and eintrag.hidden_by is not None),
+            kategorie=str(eintrag.entity_category) if eintrag and eintrag.entity_category else None,
+            bereich=bereich,
+        )
 
     def discover_entities(
         self,
@@ -403,11 +444,16 @@ class DiscoveryEngine:
         geraet = dr.async_get(self._hass).async_get(device_id)
 
         eintraege = []
+        umfang = self.umfang()
         for eintrag in er.async_entries_for_device(
             registry, device_id, include_disabled_entities=False
         ):
             state = self._hass.states.get(eintrag.entity_id)
             if state is None or state.domain not in SUPPORTED_DOMAINS:
+                continue
+            if eintrag.entity_id not in self._config.entities and not self._im_umfang(
+                state, umfang
+            ):
                 continue
             eintraege.append(self._describe(state))
 

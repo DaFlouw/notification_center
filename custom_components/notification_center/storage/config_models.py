@@ -109,6 +109,21 @@ class Settings:
     #: Dashboard zu leicht untergeht.
     ha_system_type: str = str(NotificationType.WARNING)
 
+    # -- Umfang der Discovery (siehe discovery/umfang.py) ----------------
+    #: Typen, die die Discovery nicht anbietet. Gespeichert wird bewusst das
+    #: Ausgeblendete, nicht das Gezeigte: ein Typ, den ein spaeteres Update
+    #: neu unterstuetzt, erscheint so von selbst.
+    discovery_excluded_domains: list[str] = field(default_factory=list)
+    discovery_excluded_entities: list[str] = field(default_factory=list)
+    discovery_excluded_areas: list[str] = field(default_factory=list)
+    #: In Home Assistant versteckte Entities auslassen. Wer eine Entity
+    #: versteckt, will sie in Listen nicht sehen -- auch nicht in dieser.
+    discovery_skip_hidden: bool = True
+    #: Diagnose- und Konfigurations-Entities auslassen. Standardmaessig aus:
+    #: der Batteriestand eines Sensors ist "Diagnose" und zugleich einer der
+    #: meldenswertesten Werte ueberhaupt.
+    discovery_skip_categorized: bool = False
+
     def __post_init__(self) -> None:
         if self.retention_days not in RETENTION_DAYS_OPTIONS:
             raise ConfigError(f"Unzulaessige Aufbewahrungsdauer: {self.retention_days}")
@@ -136,6 +151,11 @@ class Settings:
             "setup_completed": self.setup_completed,
             "ha_system_notifications": self.ha_system_notifications,
             "ha_system_type": self.ha_system_type,
+            "discovery_excluded_domains": list(self.discovery_excluded_domains),
+            "discovery_excluded_entities": list(self.discovery_excluded_entities),
+            "discovery_excluded_areas": list(self.discovery_excluded_areas),
+            "discovery_skip_hidden": self.discovery_skip_hidden,
+            "discovery_skip_categorized": self.discovery_skip_categorized,
         }
 
     @classmethod
@@ -148,7 +168,19 @@ class Settings:
             setup_completed=data.get("setup_completed", False),
             ha_system_notifications=data.get("ha_system_notifications", False),
             ha_system_type=data.get("ha_system_type", str(NotificationType.WARNING)),
+            discovery_excluded_domains=_textliste(data.get("discovery_excluded_domains")),
+            discovery_excluded_entities=_textliste(data.get("discovery_excluded_entities")),
+            discovery_excluded_areas=_textliste(data.get("discovery_excluded_areas")),
+            discovery_skip_hidden=bool(data.get("discovery_skip_hidden", True)),
+            discovery_skip_categorized=bool(data.get("discovery_skip_categorized", False)),
         )
+
+
+def _textliste(wert: Any) -> list[str]:
+    """Eine Liste von Kennungen; alles andere wird leer, statt das Laden zu stoppen."""
+    if not isinstance(wert, list | tuple):
+        return []
+    return sorted({str(eintrag) for eintrag in wert if eintrag})
 
 
 # ---------------------------------------------------------------------------

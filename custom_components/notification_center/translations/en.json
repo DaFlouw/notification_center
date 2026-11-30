@@ -129,8 +129,31 @@
           "ha_system_notifications": "The messages behind the bell in the sidebar appear in the dashboard, the history and the counters. Repairs and updates are not included.",
           "ha_system_type": "Home Assistant does not rank its own messages. This decides how urgent they appear here.",
           "paused": "While paused no new notifications are created. Running ones remain."
+        },
+        "sections": {
+          "discovery": {
+            "name": "Discovery",
+            "description": "Limits what the Discovery page offers. Entities that are already monitored always stay visible.",
+            "data": {
+              "discovery_domains": "Offered types",
+              "discovery_excluded_areas": "Hide areas",
+              "discovery_excluded_entities": "Hide entities",
+              "discovery_skip_hidden": "Hide entities hidden in Home Assistant",
+              "discovery_skip_categorized": "Hide diagnostic and configuration entities"
+            },
+            "data_description": {
+              "discovery_domains": "Only these types appear in the Discovery. Types added by a later update are offered automatically.",
+              "discovery_excluded_areas": "Entities in these areas are not offered, including those that only get their area from their device.",
+              "discovery_excluded_entities": "Individual entities that should never be offered.",
+              "discovery_skip_hidden": "Entities you have hidden in Home Assistant do not appear in the Discovery either.",
+              "discovery_skip_categorized": "For example signal strength or firmware switches. Careful: battery levels are often diagnostic entities, too."
+            }
+          }
         }
       }
+    },
+    "error": {
+      "no_domains": "Select at least one type, otherwise the Discovery cannot find anything."
     }
   },
   "selector": {
@@ -139,6 +162,45 @@
         "info": "Information",
         "warning": "Warning",
         "alarm": "Alarm"
+      }
+    },
+    "discovery_domain": {
+      "options": {
+        "alarm_control_panel": "Alarm panel",
+        "binary_sensor": "Binary sensor",
+        "climate": "Climate",
+        "counter": "Counter",
+        "cover": "Cover",
+        "date": "Date",
+        "datetime": "Date and time",
+        "device_tracker": "Presence",
+        "fan": "Fan",
+        "humidifier": "Humidifier",
+        "input_boolean": "Toggle",
+        "input_datetime": "Date and time helper",
+        "input_number": "Number helper",
+        "input_select": "Dropdown",
+        "input_text": "Text helper",
+        "lawn_mower": "Lawn mower",
+        "light": "Light",
+        "lock": "Lock",
+        "media_player": "Media player",
+        "number": "Number",
+        "person": "Person",
+        "remote": "Remote",
+        "schedule": "Schedule",
+        "select": "Selection",
+        "sensor": "Sensor",
+        "siren": "Siren",
+        "switch": "Switch",
+        "text": "Text",
+        "time": "Time",
+        "timer": "Timer",
+        "todo": "To-do list",
+        "update": "Update",
+        "vacuum": "Vacuum",
+        "valve": "Valve",
+        "water_heater": "Water heater"
       }
     }
   }

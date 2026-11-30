@@ -129,8 +129,31 @@
           "ha_system_notifications": "Los avisos que hay detrás de la campana de la barra lateral aparecen en el panel, en el historial y en los contadores. Las reparaciones y las actualizaciones no se incluyen.",
           "ha_system_type": "Home Assistant no valora sus propios avisos. Aquí se decide con cuánta urgencia aparecen.",
           "paused": "En pausa no se crean notificaciones nuevas. Las que están en curso se mantienen."
+        },
+        "sections": {
+          "discovery": {
+            "name": "Discovery",
+            "description": "Limita lo que ofrece la página Discovery. Las entidades ya supervisadas siempre siguen visibles.",
+            "data": {
+              "discovery_domains": "Tipos ofrecidos",
+              "discovery_excluded_areas": "Ocultar áreas",
+              "discovery_excluded_entities": "Ocultar entidades",
+              "discovery_skip_hidden": "Ocultar entidades ocultas en Home Assistant",
+              "discovery_skip_categorized": "Ocultar entidades de diagnóstico y configuración"
+            },
+            "data_description": {
+              "discovery_domains": "Solo estos tipos aparecen en Discovery. Los tipos que añada una actualización posterior se ofrecen automáticamente.",
+              "discovery_excluded_areas": "No se ofrecen entidades de estas áreas, tampoco las que solo heredan el área de su dispositivo.",
+              "discovery_excluded_entities": "Entidades concretas que nunca deben ofrecerse.",
+              "discovery_skip_hidden": "Lo que has ocultado en Home Assistant tampoco aparece en Discovery.",
+              "discovery_skip_categorized": "Por ejemplo, intensidad de señal o interruptores de firmware. Cuidado: los niveles de batería también suelen ser entidades de diagnóstico."
+            }
+          }
         }
       }
+    },
+    "error": {
+      "no_domains": "Selecciona al menos un tipo; de lo contrario, Discovery no encuentra nada."
     }
   },
   "selector": {
@@ -139,6 +162,45 @@
         "info": "Información",
         "warning": "Aviso",
         "alarm": "Alarma"
+      }
+    },
+    "discovery_domain": {
+      "options": {
+        "alarm_control_panel": "Panel de alarma",
+        "binary_sensor": "Sensor binario",
+        "climate": "Climatización",
+        "counter": "Contador",
+        "cover": "Persiana",
+        "date": "Fecha",
+        "datetime": "Fecha y hora",
+        "device_tracker": "Presencia",
+        "fan": "Ventilador",
+        "humidifier": "Humidificador",
+        "input_boolean": "Conmutador",
+        "input_datetime": "Fecha y hora (ayudante)",
+        "input_number": "Número (ayudante)",
+        "input_select": "Desplegable",
+        "input_text": "Texto (ayudante)",
+        "lawn_mower": "Robot cortacésped",
+        "light": "Luz",
+        "lock": "Cerradura",
+        "media_player": "Reproductor",
+        "number": "Número",
+        "person": "Persona",
+        "remote": "Mando",
+        "schedule": "Horario",
+        "select": "Selección",
+        "sensor": "Sensor",
+        "siren": "Sirena",
+        "switch": "Interruptor",
+        "text": "Texto",
+        "time": "Hora",
+        "timer": "Temporizador",
+        "todo": "Lista de tareas",
+        "update": "Actualización",
+        "vacuum": "Aspiradora",
+        "valve": "Válvula",
+        "water_heater": "Calentador de agua"
       }
     }
   }

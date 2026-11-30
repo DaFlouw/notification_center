@@ -212,6 +212,13 @@ class NotificationCenterPanel extends HTMLElement {
     conditionOptions: {},
   };
   #ruleOverview = { entities: [], rules: [], loading: false, names: {} };
+
+  /**
+   * Der Entwurf, wie er geoeffnet wurde, als Text -- oder ``null``, wenn er
+   * noch nirgends gespeichert ist (aus einer Datei geladen). Daran erkennt
+   * der Editor, ob Verlassen etwas verwirft.
+   */
+  #entwurfStand = null;
   #regelAnsicht = { search: "", filter: "all", expandedRooms: [], ...ladeAnsicht() };
   #setupErledigt = true;
   #backendZuAlt = false;
@@ -835,9 +842,8 @@ class NotificationCenterPanel extends HTMLElement {
     "new-rule": () => {
       this.#rules.importHinweis = false;
       this.#rules.importAuswahl = null;
-      this.#rules.entwurf = leereRegel(
-        this.#rules.entityId,
-        istMesswert(this.#hass?.states?.[this.#rules.entityId])
+      this.#entwurfOeffnen(
+        leereRegel(this.#rules.entityId, istMesswert(this.#hass?.states?.[this.#rules.entityId]))
       );
       this.#render();
     },
@@ -854,12 +860,12 @@ class NotificationCenterPanel extends HTMLElement {
       if (regel) {
         // Eigene Kopien der Teilbedingungen: sonst veraendert das Formular
         // die geladene Regel mit, und ein Abbruch waere keiner.
-        this.#rules.entwurf = {
+        this.#entwurfOeffnen({
           ...regel,
           extra_conditions: (regel.extra_conditions || []).map((bedingung) =>
             ohneVerneinung({ ...bedingung, entity_id: bedingung.entity_id || "" })
           ),
-        };
+        });
         this.#seite = "rule-editor";
         this.#render();
         await this.#ladeAlleBedingungsOptionen(this.#rules.entwurf);
@@ -884,8 +890,19 @@ class NotificationCenterPanel extends HTMLElement {
       this.#render();
     },
 
+    // Aus dem Editor zur Seite der Entity: ihre Regeln, Ersetzen, Entfernen.
+    // Bisher ging das nur ueber "Abbrechen", und das sagt es nicht.
+    "show-entity": () => {
+      if (!this.#entwurfVerwerfen()) return;
+      this.#entwurfOeffnen(null);
+      this.#rules.importHinweis = false;
+      this.#rules.importAuswahl = null;
+      this.#einblenden = "page";
+      this.#render();
+    },
+
     "cancel-rule": () => {
-      this.#rules.entwurf = null;
+      this.#entwurfOeffnen(null);
       this.#rules.importHinweis = false;
       this.#rules.importAuswahl = null;
       this.#render();
@@ -945,8 +962,10 @@ class NotificationCenterPanel extends HTMLElement {
     },
 
     "back-to-rules": async () => {
-      // Auch aus dem Editor heraus: ein offener Entwurf ist damit verworfen.
-      this.#rules.entwurf = null;
+      // Auch aus dem Editor heraus: ein offener Entwurf ist damit verworfen
+      // -- mit Rueckfrage, wenn darin etwas geaendert wurde.
+      if (!this.#entwurfVerwerfen()) return;
+      this.#entwurfOeffnen(null);
       await this.#ladeRegeluebersicht();
       this.#seite = "rules";
       this.#render();
@@ -1030,9 +1049,8 @@ class NotificationCenterPanel extends HTMLElement {
       // und in der Uebersicht unter "ohne Regel".
       await this.#ladeRegeln(daten.entity, daten.name);
       if (this.#seite === "rule-editor") {
-        this.#rules.entwurf = leereRegel(
-          daten.entity,
-          istMesswert(this.#hass?.states?.[daten.entity])
+        this.#entwurfOeffnen(
+          leereRegel(daten.entity, istMesswert(this.#hass?.states?.[daten.entity]))
         );
         this.#render();
       }
@@ -1076,6 +1094,22 @@ class NotificationCenterPanel extends HTMLElement {
   }
 
   /** Einen Wert des offenen Entwurfs setzen, den eine Schaltflaeche waehlt. */
+  /** Oeffnet einen Entwurf im Editor (oder schliesst ihn mit ``null``). */
+  #entwurfOeffnen(entwurf, { gespeichert = true } = {}) {
+    this.#rules.entwurf = entwurf;
+    this.#entwurfStand = entwurf && gespeichert ? JSON.stringify(entwurf) : null;
+  }
+
+  /**
+   * Ob der Editor verlassen werden darf. Fragt nach, wenn der Entwurf
+   * Aenderungen traegt, die sonst verloren gingen.
+   */
+  #entwurfVerwerfen() {
+    const entwurf = this.#rules.entwurf;
+    if (!entwurf || JSON.stringify(entwurf) === this.#entwurfStand) return true;
+    return window.confirm(t("editor.confirmDiscard"));
+  }
+
   #entwurfSetzen(werte) {
     if (!this.#rules.entwurf) return;
     Object.assign(this.#rules.entwurf, werte);
@@ -1144,14 +1178,17 @@ class NotificationCenterPanel extends HTMLElement {
     const entityId = this.#rules.entityId;
     const offen = this.#rules.entwurf || {};
     const regel = fuerEntity(roh, entityId, offen.rule_id);
-    this.#rules.entwurf = {
-      ...leereRegel(entityId),
-      ...regel,
+    this.#entwurfOeffnen(
+      {
+        ...leereRegel(entityId),
+        ...regel,
       // Eine Stufe bleibt in ihrer Gruppe; ersetzt wird nur ihr Inhalt.
-      group_id: offen.group_id ?? null,
-      level: offen.level ?? null,
-      extra_conditions: regel.extra_conditions.map(ohneVerneinung),
-    };
+        group_id: offen.group_id ?? null,
+        level: offen.level ?? null,
+        extra_conditions: regel.extra_conditions.map(ohneVerneinung),
+      },
+      { gespeichert: false }
+    );
     this.#rules.importAuswahl = null;
     this.#rules.importHinweis = true;
     this.#render();

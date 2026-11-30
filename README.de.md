@@ -375,6 +375,18 @@ Ueber *Konfigurieren* an der Integration:
 | **Typ der Systemnachrichten** | Information, Warnung, Alarm | Wie dringlich sie erscheinen |
 | **Pausiert** | an / aus | Waehrend der Pause entstehen keine neuen Meldungen |
 
+Der aufklappbare Abschnitt **Discovery** grenzt ein, was die Seite Discovery anbietet:
+
+| Einstellung | Vorgabe | Bedeutung |
+|-------------|---------|-----------|
+| **Angebotene Typen** | alle | Nur diese Typen erscheinen; Typen, die ein spaeteres Update hinzufuegt, werden automatisch angeboten |
+| **Bereiche ausblenden** | keine | Gilt auch fuer Entities, die ihren Bereich nur von ihrem Geraet haben |
+| **Entities ausblenden** | keine | Einzelne Entities, die nie angeboten werden sollen |
+| **In Home Assistant versteckte Entities ausblenden** | an | Was in Home Assistant versteckt ist, bleibt es auch hier |
+| **Diagnose- und Konfigurations-Entities ausblenden** | aus | Standardmaessig aus: Batteriestaende sind oft Diagnose-Entities |
+
+Bereits ueberwachte Entities bleiben immer sichtbar. Blenden die Einstellungen etwas aus, sagt die Discovery das unter der Liste, mit einem Verweis zu den Einstellungen.
+
 Beide Aufbewahrungsgrenzen gelten gleichzeitig. Aktive Meldungen werden nie entfernt.
 
 Waehrend einer Pause bleiben laufende Meldungen unberuehrt; beim Fortsetzen werden die aktuellen Zustaende neu bewertet. Gesichert wird alles vom Home-Assistant-Backup; eine eigene Sicherung gibt es bewusst nicht.

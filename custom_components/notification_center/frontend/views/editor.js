@@ -60,7 +60,12 @@ export function renderEditor(state) {
   return `
     <div class="editor-head">
       <div>
-        <button class="link" data-action="back-to-rules">${t("rules.backToAll")}</button>
+        <div class="crumbs">
+          <button class="link" data-action="back-to-rules">${t("rules.backToAll")}</button>
+          <span class="crumb-sep" aria-hidden="true">›</span>
+          <button class="link" data-action="show-entity"
+                  title="${escapeHtml(t("editor.toEntityHint"))}">${escapeHtml(name)}</button>
+        </div>
         <h2>${t("editor.title", { name })}</h2>
         <div class="mono">${escapeHtml(entityId || "")}</div>
       </div>

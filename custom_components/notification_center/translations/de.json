@@ -129,8 +129,31 @@
           "ha_system_notifications": "Die Meldungen hinter der Glocke in der Seitenleiste erscheinen im Dashboard, in der Historie und in den Zählern. Reparaturen und Updates gehören nicht dazu.",
           "ha_system_type": "Home Assistant bewertet seine eigenen Meldungen nicht. Hier wird festgelegt, wie dringlich sie erscheinen.",
           "paused": "Während der Pause entstehen keine neuen Notifications. Laufende bleiben bestehen."
+        },
+        "sections": {
+          "discovery": {
+            "name": "Discovery",
+            "description": "Grenzt ein, was die Seite Discovery anbietet. Bereits überwachte Entities bleiben immer sichtbar.",
+            "data": {
+              "discovery_domains": "Angebotene Typen",
+              "discovery_excluded_areas": "Bereiche ausblenden",
+              "discovery_excluded_entities": "Entities ausblenden",
+              "discovery_skip_hidden": "In Home Assistant versteckte Entities ausblenden",
+              "discovery_skip_categorized": "Diagnose- und Konfigurations-Entities ausblenden"
+            },
+            "data_description": {
+              "discovery_domains": "Nur diese Typen erscheinen in der Discovery. Typen, die ein späteres Update hinzufügt, werden automatisch angeboten.",
+              "discovery_excluded_areas": "Entities in diesen Bereichen werden nicht angeboten – auch solche, die ihren Bereich nur von ihrem Gerät haben.",
+              "discovery_excluded_entities": "Einzelne Entities, die nie angeboten werden sollen.",
+              "discovery_skip_hidden": "Was du in Home Assistant versteckt hast, erscheint auch in der Discovery nicht.",
+              "discovery_skip_categorized": "Etwa Signalstärke oder Firmware-Schalter. Vorsicht: auch Batteriestände sind oft Diagnose-Entities."
+            }
+          }
         }
       }
+    },
+    "error": {
+      "no_domains": "Mindestens einen Typ auswählen – sonst findet die Discovery nichts."
     }
   },
   "selector": {
@@ -139,6 +162,45 @@
         "info": "Information",
         "warning": "Warnung",
         "alarm": "Alarm"
+      }
+    },
+    "discovery_domain": {
+      "options": {
+        "alarm_control_panel": "Alarmanlage",
+        "binary_sensor": "Binärsensor",
+        "climate": "Klima",
+        "counter": "Zähler",
+        "cover": "Abdeckung",
+        "date": "Datum",
+        "datetime": "Datum und Zeit",
+        "device_tracker": "Anwesenheit",
+        "fan": "Lüftung",
+        "humidifier": "Luftbefeuchter",
+        "input_boolean": "Schalter-Helfer",
+        "input_datetime": "Datum-und-Zeit-Helfer",
+        "input_number": "Zahl-Helfer",
+        "input_select": "Auswahl-Helfer",
+        "input_text": "Text-Helfer",
+        "lawn_mower": "Mähroboter",
+        "light": "Licht",
+        "lock": "Schloss",
+        "media_player": "Medienspieler",
+        "number": "Zahl",
+        "person": "Person",
+        "remote": "Fernbedienung",
+        "schedule": "Zeitplan",
+        "select": "Auswahl",
+        "sensor": "Sensor",
+        "siren": "Sirene",
+        "switch": "Schalter",
+        "text": "Text",
+        "time": "Zeit",
+        "timer": "Timer",
+        "todo": "Aufgabenliste",
+        "update": "Aktualisierung",
+        "vacuum": "Staubsauger",
+        "valve": "Ventil",
+        "water_heater": "Warmwasser"
       }
     }
   }

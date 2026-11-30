@@ -31,6 +31,7 @@ PURE_MODULES = (
     "discovery/analyzer.py",
     "discovery/states.py",
     "discovery/suggestions.py",
+    "discovery/umfang.py",
 )
 
 
